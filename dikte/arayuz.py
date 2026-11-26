@@ -2,6 +2,7 @@
 
 Saf mantık (`ViewModel`, `STYLES`) tk'den bağımsızdır ve ayrıca test edilir.
 """
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 import json
@@ -9,6 +10,9 @@ import logging
 import queue
 import threading
 import time
+
+from dikte.config import DEFAULT_HOTKEYS
+from dikte.i18n import t
 
 log = logging.getLogger(__name__)
 
@@ -18,13 +22,25 @@ TICK_MS = 50
 WIDTH, HEIGHT = 300, 48  # ölçek 1.0'daki boyut
 SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.6, 2.5, 0.1  # fare tekerleği ile büyütme/küçültme
 
-# durum → (arka plan rengi, metin)
-STYLES = {
-    "loading": ("#e6be1e", "Model yükleniyor…"),
-    "idle": ("#2c3e5c", "Hazır – F8 basılı tut"),
-    "recording": ("#c62828", "Kayıt"),
-    "processing": ("#6a4fb3", "Yazıya çevriliyor…"),
-}
+_STYLE_COLORS = {"loading": "#e6be1e", "idle": "#2c3e5c", "recording": "#c62828",
+                 "processing": "#6a4fb3"}
+
+
+class _Styles(Mapping):
+    """durum → (arka plan rengi, metin); metin her okumada etkin arayüz dilinden gelir."""
+
+    def __getitem__(self, state: str) -> tuple[str, str]:
+        color = _STYLE_COLORS[state]
+        return color, t(f"status.{state}", key=DEFAULT_HOTKEYS["dictate"].upper())
+
+    def __iter__(self):
+        return iter(_STYLE_COLORS)
+
+    def __len__(self) -> int:
+        return len(_STYLE_COLORS)
+
+
+STYLES = _Styles()
 MESSAGE_COLOR = "#37474f"
 
 

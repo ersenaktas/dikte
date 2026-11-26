@@ -5,7 +5,8 @@ import logging
 import pystray
 from PIL import Image, ImageDraw
 
-from dikte.config import AUTO, AUTO_NAME, DEFAULT_HOTKEYS, LANGUAGES, Settings, normalize_translate_modes
+from dikte.config import DEFAULT_HOTKEYS, Settings, language_name, normalize_translate_modes
+from dikte.i18n import t
 
 log = logging.getLogger(__name__)
 
@@ -15,11 +16,11 @@ COLORS = {"idle": (40, 110, 220), "recording": (220, 40, 40), "loading": (230, 1
 def mode_label(mode: str, settings: Settings | None = None) -> str:
     """Menü satırı adı: dikte sabit, çeviri modları ayardaki dillerden türer."""
     if mode == "dictate":
-        return "Dikte"
+        return t("tray.dictate")
     if mode == "translate_window":
-        return "Metin çevir"
+        return t("tray.translate_window")
     pair = normalize_translate_modes(settings.translate_modes if settings else None)[mode]
-    return "→".join(AUTO_NAME if c == AUTO else LANGUAGES[c] for c in pair)
+    return "→".join(language_name(c) for c in pair)
 
 
 def _circle(color) -> Image.Image:
@@ -59,15 +60,15 @@ def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None]
     menu = pystray.Menu(
         info("dictate"), info("tr_to_en"), info("en_to_tr"), info("translate_window"),
         pystray.Menu.SEPARATOR,
-        *([pystray.MenuItem("Pencereyi göster/gizle", lambda icon, item: on_toggle_window())]
+        *([pystray.MenuItem(t("tray.toggle_window"), lambda icon, item: on_toggle_window())]
           if on_toggle_window else []),
-        *([pystray.MenuItem("Pencereyi büyüt", lambda icon, item: on_resize(1)),
-           pystray.MenuItem("Pencereyi küçült", lambda icon, item: on_resize(-1))]
+        *([pystray.MenuItem(t("tray.grow"), lambda icon, item: on_resize(1)),
+           pystray.MenuItem(t("tray.shrink"), lambda icon, item: on_resize(-1))]
           if on_resize else []),
-        *([pystray.MenuItem("Metin çevir…", lambda icon, item: on_translate_window())]
+        *([pystray.MenuItem(t("tray.open_translate"), lambda icon, item: on_translate_window())]
           if on_translate_window else []),
-        pystray.MenuItem("Ayarlar…", lambda icon, item: on_open_settings()),
-        pystray.MenuItem("Çıkış", lambda icon, item: on_quit()),
+        pystray.MenuItem(t("tray.settings"), lambda icon, item: on_open_settings()),
+        pystray.MenuItem(t("tray.quit"), lambda icon, item: on_quit()),
     )
     icon = pystray.Icon("dikte", _circle(COLORS["idle"]), "Dikte", menu)
     return TrayHandle(icon)
