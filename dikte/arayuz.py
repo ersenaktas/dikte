@@ -15,7 +15,8 @@ log = logging.getLogger(__name__)
 MESSAGE_TTL_S = 4.0
 LEVEL_DECAY = 0.85  # her tick'te seviye çubuğu bu oranda söner
 TICK_MS = 50
-WIDTH, HEIGHT = 300, 48
+WIDTH, HEIGHT = 300, 48  # ölçek 1.0'daki boyut
+SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.6, 2.5, 0.1  # fare tekerleği ile büyütme/küçültme
 
 # durum → (arka plan rengi, metin)
 STYLES = {
@@ -78,9 +79,14 @@ class ViewModel:
         return View(color, text, False, 0.0)
 
 
-def clamp_position(x: int, y: int, screen_w: int, screen_h: int) -> tuple[int, int]:
+def clamp_position(x: int, y: int, screen_w: int, screen_h: int,
+                   w: int = WIDTH, h: int = HEIGHT) -> tuple[int, int]:
     """Pencereyi ekran içinde tutar (ekran değişmişse kaybolmasın)."""
-    return (max(0, min(x, screen_w - WIDTH)), max(0, min(y, screen_h - HEIGHT)))
+    return (max(0, min(x, screen_w - w)), max(0, min(y, screen_h - h)))
+
+
+def clamp_scale(scale: float) -> float:
+    return round(max(SCALE_MIN, min(SCALE_MAX, scale)), 2)
 
 
 def load_position(path: Path | None) -> tuple[int, int] | None:
@@ -91,11 +97,18 @@ def load_position(path: Path | None) -> tuple[int, int] | None:
         return None
 
 
-def save_position(path: Path | None, x: int, y: int) -> None:
+def load_scale(path: Path | None) -> float:
+    try:
+        return clamp_scale(float(json.loads(Path(path).read_text(encoding="utf-8"))["scale"]))
+    except Exception:
+        return 1.0
+
+
+def save_position(path: Path | None, x: int, y: int, scale: float = 1.0) -> None:
     if path is None:
         return
     try:
-        Path(path).write_text(json.dumps({"x": x, "y": y}), encoding="utf-8")
+        Path(path).write_text(json.dumps({"x": x, "y": y, "scale": scale}), encoding="utf-8")
     except OSError:
         log.exception("Pencere konumu kaydedilemedi")
 
@@ -130,6 +143,8 @@ class Arayuz:
         self._thread: threading.Thread | None = None
         self._root = None
         self._canvas = None
+        self._scale = 1.0
+        self._change_scale = None
 
     # --- thread-safe API (her thread'den çağrılabilir) ---
     def start(self) -> None:
@@ -154,6 +169,10 @@ class Arayuz:
     def toggle(self) -> None:
         self._q.put(("toggle", None))
 
+    def resize(self, direction: int) -> None:
+        """+1 büyüt, -1 küçült."""
+        self._q.put(("scale", direction))
+
     def stop(self) -> None:
         self._q.put(("stop", None))
 
@@ -167,24 +186,44 @@ class Arayuz:
             root.attributes("-alpha", 0.9)
             sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
             saved = load_position(self._pos_path)
-            x, y = clamp_position(*saved, sw, sh) if saved else (
-                (sw - WIDTH) // 2, sh - HEIGHT - 90)
-            root.geometry(f"{WIDTH}x{HEIGHT}+{x}+{y}")
-            canvas = tk.Canvas(root, width=WIDTH, height=HEIGHT, highlightthickness=0, bd=0,
+            self._scale = load_scale(self._pos_path)
+            w, h = int(WIDTH * self._scale), int(HEIGHT * self._scale)
+            x, y = clamp_position(*saved, sw, sh, w, h) if saved else (
+                (sw - w) // 2, sh - h - 90)
+            root.geometry(f"{w}x{h}+{x}+{y}")
+            canvas = tk.Canvas(root, width=w, height=h, highlightthickness=0, bd=0,
                                cursor="fleur")
             canvas.pack(fill="both", expand=True)
             drag = {"dx": 0, "dy": 0}
+
+            def dims():
+                return int(WIDTH * self._scale), int(HEIGHT * self._scale)
 
             def on_press(e):
                 drag["dx"], drag["dy"] = e.x_root - root.winfo_x(), e.y_root - root.winfo_y()
 
             def on_motion(e):
-                nx, ny = clamp_position(e.x_root - drag["dx"], e.y_root - drag["dy"], sw, sh)
+                nx, ny = clamp_position(e.x_root - drag["dx"], e.y_root - drag["dy"],
+                                        sw, sh, *dims())
                 root.geometry(f"+{nx}+{ny}")
 
-            def on_release(_e):
-                save_position(self._pos_path, root.winfo_x(), root.winfo_y())
+            def save():
+                save_position(self._pos_path, root.winfo_x(), root.winfo_y(), self._scale)
 
+            def on_release(_e):
+                save()
+
+            def change_scale(direction: int):  # +1 büyüt, -1 küçült
+                self._scale = clamp_scale(self._scale + direction * SCALE_STEP)
+                nw, nh = dims()
+                nx, ny = clamp_position(root.winfo_x(), root.winfo_y(), sw, sh, nw, nh)
+                root.geometry(f"{nw}x{nh}+{nx}+{ny}")
+                canvas.configure(width=nw, height=nh)
+                save()
+
+            self._change_scale = change_scale
+            # fare tekerleği: yukarı büyüt, aşağı küçült
+            canvas.bind("<MouseWheel>", lambda e: change_scale(1 if e.delta > 0 else -1))
             canvas.bind("<ButtonPress-1>", on_press)
             canvas.bind("<B1-Motion>", on_motion)
             canvas.bind("<ButtonRelease-1>", on_release)
@@ -222,6 +261,8 @@ class Arayuz:
                     self._set_visible(False)
                 elif kind == "toggle":
                     self._set_visible(not self._visible)
+                elif kind == "scale" and self._change_scale:
+                    self._change_scale(val)
                 elif kind == "stop":
                     root.destroy()
                     return
@@ -240,12 +281,17 @@ class Arayuz:
             self._root.withdraw()
 
     def _draw(self, v: View) -> None:
-        c = self._canvas
+        c, k = self._canvas, self._scale
+        w, h = int(WIDTH * k), int(HEIGHT * k)
+        pad, size = int(12 * k), max(7, int(10 * k))
         c.delete("all")
         c.configure(bg=v.color)
         if v.show_level:
-            c.create_text(12, 14, text=v.text, anchor="w", fill="white", font=("Segoe UI", 10, "bold"))
-            c.create_rectangle(12, 30, WIDTH - 12, 40, fill="#7f1d1d", outline="")
-            c.create_rectangle(12, 30, 12 + (WIDTH - 24) * v.level, 40, fill="#ffffff", outline="")
+            c.create_text(pad, int(14 * k), text=v.text, anchor="w", fill="white",
+                          font=("Segoe UI", size, "bold"))
+            top, bottom = int(30 * k), int(40 * k)
+            c.create_rectangle(pad, top, w - pad, bottom, fill="#7f1d1d", outline="")
+            c.create_rectangle(pad, top, pad + (w - 2 * pad) * v.level, bottom,
+                               fill="#ffffff", outline="")
         else:
-            c.create_text(WIDTH // 2, HEIGHT // 2, text=v.text, fill="white", font=("Segoe UI", 10))
+            c.create_text(w // 2, h // 2, text=v.text, fill="white", font=("Segoe UI", size))

@@ -76,3 +76,24 @@ def test_position_roundtrip_and_missing_file(tmp_path):
     save_position(p, 120, 340)
     assert load_position(p) == (120, 340)
     assert load_position(None) is None
+
+
+def test_clamp_scale_limits():
+    from dikte.arayuz import SCALE_MAX, SCALE_MIN, clamp_scale
+    assert clamp_scale(0.1) == SCALE_MIN
+    assert clamp_scale(9) == SCALE_MAX
+    assert clamp_scale(1.3) == 1.3
+
+
+def test_clamp_position_uses_scaled_size():
+    from dikte.arayuz import clamp_position
+    assert clamp_position(1900, 1000, 1920, 1080, 600, 96) == (1320, 984)
+
+
+def test_scale_saved_and_loaded(tmp_path):
+    from dikte.arayuz import load_position, load_scale, save_position
+    p = tmp_path / "pencere.json"
+    assert load_scale(p) == 1.0
+    save_position(p, 10, 20, 1.6)
+    assert load_scale(p) == 1.6
+    assert load_position(p) == (10, 20)

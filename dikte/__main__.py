@@ -91,7 +91,7 @@ def _run(settings_path: Path) -> int:
         tray.icon.stop()
 
     tray = build_icon(open_settings, quit_app, hotkeys_fn=lambda: current().hotkeys,
-                       on_toggle_window=arayuz.toggle)
+                       on_toggle_window=arayuz.toggle, on_resize=arayuz.resize)
     pipeline = Pipeline(
         settings_provider=current,
         recorder_factory=lambda: Recorder(current().output_dir, current().min_record_ms,

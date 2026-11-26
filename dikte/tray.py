@@ -35,7 +35,8 @@ class TrayHandle:
 
 def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None],
                hotkeys_fn: Callable[[], dict] | None = None,
-               on_toggle_window: Callable[[], None] | None = None) -> TrayHandle:
+               on_toggle_window: Callable[[], None] | None = None,
+               on_resize: Callable[[int], None] | None = None) -> TrayHandle:
     hotkeys_fn = hotkeys_fn or (lambda: DEFAULT_HOTKEYS)
 
     def info(mode):
@@ -49,6 +50,9 @@ def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None]
         pystray.Menu.SEPARATOR,
         *([pystray.MenuItem("Pencereyi göster/gizle", lambda icon, item: on_toggle_window())]
           if on_toggle_window else []),
+        *([pystray.MenuItem("Pencereyi büyüt", lambda icon, item: on_resize(1)),
+           pystray.MenuItem("Pencereyi küçült", lambda icon, item: on_resize(-1))]
+          if on_resize else []),
         pystray.MenuItem("Ayarlar…", lambda icon, item: on_open_settings()),
         pystray.MenuItem("Çıkış", lambda icon, item: on_quit()),
     )
