@@ -141,7 +141,8 @@ def _run(settings_path: Path) -> int:
 
     ready = threading.Event()
     arayuz = Arayuz(pos_path=settings_path.parent / "pencere.json",
-                    on_settings=lambda: open_settings())  # open_settings aşağıda tanımlı
+                    on_settings=lambda: open_settings(),  # open_settings aşağıda tanımlı
+                    on_auto_dot_changed=lambda _v: tray.icon.update_menu())  # çift tık → menü işareti
     arayuz.start()
     # Mesajlar yalnız durum penceresinde görünür; sağdaki Windows bildirimleri dikkat dağıtıyordu.
     # Tepsi simgesinin rengi (state) yine güncellenir.
@@ -173,6 +174,8 @@ def _run(settings_path: Path) -> int:
     tray = build_icon(open_settings, quit_app, hotkeys_fn=lambda: current().hotkeys,
                       settings_fn=current,
                        on_toggle_window=arayuz.toggle, on_resize=arayuz.resize,
+                       on_toggle_dot=arayuz.toggle_auto_dot,
+                       dot_checked=lambda: arayuz.auto_dot,
                        on_translate_window=lambda: open_translate_window(
                            current, translate_with_fallback, between_fn=translate_between))
     pipeline = Pipeline(

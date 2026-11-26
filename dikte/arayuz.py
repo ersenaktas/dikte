@@ -24,6 +24,8 @@ WIDTH, HEIGHT = 300, 48  # ölçek 1.0'daki boyut
 SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.6, 2.5, 0.1  # fare tekerleği ile büyütme/küçültme
 DOT_SIZE = 28  # nokta modunun çapı (ölçek 1.0)
 IDLE_DOT_AFTER_S = 6.0  # boşta + mesajsız bu kadar süre sonra pencere noktaya iner
+MESSAGE_MAX_WIDTH = 460  # uzun mesajda pencerenin büyüyebileceği genişlik (ölçek 1.0)
+MESSAGE_MAX_LINES = 3  # daha uzun mesaj "…" ile kısaltılır
 
 _STYLE_COLORS = {"loading": tema.ACCENT, "idle": tema.BG_BOTTOM, "recording": tema.DANGER,
                  "processing": tema.CHIP}
@@ -65,6 +67,7 @@ class View:
     level: float
     fg: str = tema.TEXT
     dot: bool = False  # boştayken sol başta küçük sarı nokta
+    message: bool = False  # geçici mesaj: uzunsa satırlara sarılır, pencere büyür
 
 
 class ViewModel:
@@ -103,7 +106,7 @@ class ViewModel:
             text = f"{label} {format_elapsed(now - self._rec_started)}"
             return View(color, text, True, self.level, _STYLE_FG["recording"])
         if self._message and now < self._message_until:
-            return View(MESSAGE_COLOR, self._message, False, 0.0, tema.TEXT)
+            return View(MESSAGE_COLOR, self._message, False, 0.0, tema.TEXT, message=True)
         color, text = STYLES[self.state]
         return View(color, text, False, 0.0, _STYLE_FG[self.state], self.state == "idle")
 
@@ -162,6 +165,68 @@ class DotController:
         if self._quiet_since is None:
             self._quiet_since = now
         return self.auto_dot and now - self._quiet_since >= self.after_s
+
+
+def _split_word(word: str, measure, max_width: int) -> list[str]:
+    """Tek başına sığmayan sözcüğü (ör. adres) karakterlerden böler."""
+    parts, cur = [], ""
+    for ch in word:
+        if cur and measure(cur + ch) > max_width:
+            parts.append(cur)
+            cur = ch
+        else:
+            cur += ch
+    return parts + ([cur] if cur else [])
+
+
+def wrap_text(text: str, measure, max_width: int) -> list[str]:
+    """Sözcük sınırından satırlara böler; measure(metin) -> piksel genişliği."""
+    lines, cur = [], ""
+    for word in text.split():
+        pieces = _split_word(word, measure, max_width) if measure(word) > max_width else [word]
+        for piece in pieces:
+            cand = f"{cur} {piece}" if cur else piece
+            if cur and measure(cand) > max_width:
+                lines.append(cur)
+                cur = piece
+            else:
+                cur = cand
+    return lines + ([cur] if cur else [])
+
+
+def truncate_lines(lines: list[str], measure, max_width: int, max_lines: int) -> list[str]:
+    """En çok max_lines satır; fazlası atılır, son satır "…" ile biter."""
+    if len(lines) <= max_lines:
+        return lines
+    last = lines[max_lines - 1]
+    while last and measure(last + "…") > max_width:
+        last = last[:-1]
+    return lines[:max_lines - 1] + [last.rstrip() + "…"]
+
+
+def message_layout(text: str, measure, line_height: int,
+                   scale: float = 1.0) -> tuple[list[str], int, int]:
+    """Mesajın satırları ve pencere boyutu (w, h). Önce normal genişlikte iki-üç satıra
+    sarılır (yükseklik büyür); sığmazsa genişlik MESSAGE_MAX_WIDTH'e kadar büyür; o da
+    yetmezse son satır "…" ile kısalır. Kısa mesajda boyut normal kalır."""
+    base_w, base_h = int(WIDTH * scale), int(HEIGHT * scale)
+    pad, vpad = int(12 * scale), int(8 * scale)
+    for width in (base_w, max(base_w, int(MESSAGE_MAX_WIDTH * scale))):
+        lines = wrap_text(text, measure, width - 2 * pad)
+        if len(lines) <= MESSAGE_MAX_LINES:
+            break
+    lines = truncate_lines(lines, measure, width - 2 * pad, MESSAGE_MAX_LINES) or [""]
+    if width > base_w:
+        width = max(base_w, min(width, max(measure(line) for line in lines) + 2 * pad))
+    return lines, width, max(base_h, len(lines) * line_height + 2 * vpad)
+
+
+def grow_geometry(x: int, y: int, w: int, h: int, new_w: int, new_h: int,
+                  screen_w: int, screen_h: int) -> tuple[int, int]:
+    """Normal pencerenin (x, y, w, h) merkezi sabit kalacak şekilde büyümüş pencerenin
+    sol-üst köşesi (ekrana sığar)."""
+    cx, cy = x + w // 2, y + h // 2
+    return clamp_position(cx - new_w // 2, cy - new_h // 2, screen_w, screen_h, new_w, new_h)
 
 
 def clamp_scale(scale: float) -> float:
@@ -235,21 +300,40 @@ def _foreground() -> int:
         return 0
 
 
+def _window_pid(hwnd: int) -> int:
+    try:
+        import ctypes
+        import ctypes.wintypes
+        pid = ctypes.wintypes.DWORD()
+        ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        return int(pid.value)
+    except Exception:
+        return 0
+
+
+def should_give_back(prev: int, current: int, prev_pid: int, current_pid: int, my_pid: int) -> bool:
+    """Odak bizim sürecimizdeki bir pencereye geçtiyse ve önceki pencere başka bir sürece
+    aitse geri verilmeli (Tk ilk açılışta odağı kendi gizli/sarmalayıcı penceresine alabilir)."""
+    return bool(prev) and prev != current and current_pid == my_pid and prev_pid != my_pid
+
+
 def _give_back_focus(widget, prev: int) -> None:
     """Pencerenin göstermesi sırasında odak bize geçtiyse önceki pencereye geri ver."""
     try:
         import ctypes
+        import os
         user32 = ctypes.windll.user32
-        hwnd = user32.GetAncestor(widget.winfo_id(), GA_ROOT) or widget.winfo_id()
-        if prev and prev != hwnd and user32.GetForegroundWindow() == hwnd:
+        current = int(user32.GetForegroundWindow())
+        if should_give_back(prev, current, _window_pid(prev), _window_pid(current), os.getpid()):
             user32.SetForegroundWindow(prev)
     except Exception:
         log.exception("Odak geri verilemedi")
 
 
-def _set_window_visible(widget, visible: bool) -> None:
-    """Pencereyi etkinleştirmeden göster/gizle (Tk deiconify odağı çalıyor)."""
-    prev = _foreground()
+def _set_window_visible(widget, visible: bool, prev: int | None = None) -> None:
+    """Pencereyi etkinleştirmeden göster/gizle (Tk deiconify odağı çalıyor). prev: odağın
+    geri verileceği pencere (verilmezse şu anki ön plan penceresi)."""
+    prev = _foreground() if prev is None else prev
     try:
         import ctypes
         user32 = ctypes.windll.user32
@@ -265,9 +349,11 @@ def _set_window_visible(widget, visible: bool) -> None:
 
 class Arayuz:
     def __init__(self, visible: bool = True, pos_path: Path | None = None,
-                 on_settings=None, idle_dot_after_s: float = IDLE_DOT_AFTER_S):
+                 on_settings=None, idle_dot_after_s: float = IDLE_DOT_AFTER_S,
+                 on_auto_dot_changed=None):
         self._pos_path = pos_path  # sürüklenen pencerenin konumu burada saklanır
         self._on_settings = on_settings  # sağ tıklayınca çağrılır
+        self._on_auto_dot_changed = on_auto_dot_changed  # çift tıkla değişince (tepsi menüsü)
         self._q: queue.Queue = queue.Queue()
         self._vm = ViewModel()
         self._visible = visible
@@ -276,9 +362,15 @@ class Arayuz:
         self._canvas = None
         self._scale = 1.0
         self._change_scale = None
-        self._dots = DotController(idle_dot_after_s)
+        self._auto_dot_lock = threading.Lock()
+        self._auto_dot = load_auto_dot(pos_path)  # tepsi menüsü Tk açılmadan da okuyabilsin
+        self._dots = DotController(idle_dot_after_s, self._auto_dot)
         self._dot_mode = False  # pencere şu an nokta mı
         self._set_dot_mode = None  # Tk thread'inde tanımlanır
+        self._set_size = None  # Tk thread'inde tanımlanır: mesaj için büyümüş boyut
+        self._save = None
+        self._fonts: dict = {}
+        self._layout_cache: tuple | None = None
 
     # --- thread-safe API (her thread'den çağrılabilir) ---
     def start(self) -> None:
@@ -307,11 +399,28 @@ class Arayuz:
         """+1 büyüt, -1 küçült."""
         self._q.put(("scale", direction))
 
+    @property
+    def auto_dot(self) -> bool:
+        """Otomatik nokta modu açık mı (tepsi menüsündeki işaret için)."""
+        return self._auto_dot
+
+    def toggle_auto_dot(self) -> bool:
+        """Otomatik nokta modunu aç/kapat (çift tıklamayla aynı); yeni değeri döndürür.
+        Değer hemen güncellenir, pencere ve kayıt Tk thread'inde kuyruktan uygulanır."""
+        with self._auto_dot_lock:
+            self._auto_dot = not self._auto_dot
+            value = self._auto_dot
+        self._q.put(("auto_dot", value))
+        return value
+
     def stop(self) -> None:
         self._q.put(("stop", None))
 
     # --- Tk thread'i ---
     def _run(self) -> None:
+        # Ön plan penceresi Tk oluşturulmadan ÖNCE alınır: tk.Tk() odağı hemen kendine
+        # çekebiliyor; sonradan alınırsa geri verilecek pencere bizimki olurdu.
+        prev_foreground = _foreground()
         try:
             import tkinter as tk
             root = tk.Tk()
@@ -322,7 +431,6 @@ class Arayuz:
             sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
             saved = load_position(self._pos_path)
             self._scale = load_scale(self._pos_path)
-            self._dots.set_auto_dot(load_auto_dot(self._pos_path), 0.0)
             w, h = int(WIDTH * self._scale), int(HEIGHT * self._scale)
             pos = list(clamp_position(*saved, sw, sh, w, h) if saved else (
                 (sw - w) // 2, sh - h - 90))  # GENİŞLEMİŞ pencerenin sol-üst köşesi (kalıcı olan)
@@ -333,6 +441,7 @@ class Arayuz:
                                bg=KEY_COLOR, cursor="fleur")
             canvas.pack(fill="both", expand=True)
             drag = {"dx": 0, "dy": 0}
+            extra = {"size": None}  # uzun mesajda büyümüş (w, h); pos'a/kayda hiç girmez
 
             def dims():
                 return int(WIDTH * self._scale), int(HEIGHT * self._scale)
@@ -349,8 +458,19 @@ class Arayuz:
                     root.geometry(f"{d}x{d}+{dx}+{dy}")
                     canvas.configure(width=d, height=d)
                 else:
-                    root.geometry(f"{nw}x{nh}+{pos[0]}+{pos[1]}")
-                    canvas.configure(width=nw, height=nh)
+                    cw, ch = extra["size"] or (nw, nh)
+                    x, y = (grow_geometry(pos[0], pos[1], nw, nh, cw, ch, sw, sh)
+                            if (cw, ch) != (nw, nh) else pos)
+                    root.geometry(f"{cw}x{ch}+{x}+{y}")
+                    canvas.configure(width=cw, height=ch)
+
+            def set_size(size):
+                """Mesaj için geçici boyut (None: normal); merkez sabit kalır."""
+                if size == extra["size"]:
+                    return
+                extra["size"] = size
+                if not self._dot_mode:
+                    apply_geometry()
 
             def set_dot_mode(dot: bool):
                 if dot == self._dot_mode:
@@ -359,6 +479,8 @@ class Arayuz:
                     nw, nh = dims()
                     pos[0], pos[1] = expand_geometry(root.winfo_x(), root.winfo_y(), nw, nh,
                                                      dot_size(), sw, sh)
+                else:
+                    extra["size"] = None  # noktaya inerken mesaj boyutu unutulur
                 self._dot_mode = dot
                 apply_geometry()
 
@@ -377,16 +499,29 @@ class Arayuz:
                     nw, nh = dims()
                     pos[0], pos[1] = expand_geometry(nx, ny, nw, nh, d, sw, sh)
                 else:
-                    pos[0], pos[1] = clamp_position(e.x_root - drag["dx"], e.y_root - drag["dy"],
-                                                    sw, sh, *dims())
-                    root.geometry(f"+{pos[0]}+{pos[1]}")
+                    nw, nh = dims()
+                    cw, ch = extra["size"] or (nw, nh)
+                    nx, ny = clamp_position(e.x_root - drag["dx"], e.y_root - drag["dy"],
+                                            sw, sh, cw, ch)
+                    root.geometry(f"+{nx}+{ny}")
+                    # kalıcı konum hep normal boyutlu pencereninki (merkezden geri hesap)
+                    pos[0], pos[1] = clamp_position(nx + cw // 2 - nw // 2, ny + ch // 2 - nh // 2,
+                                                    sw, sh, nw, nh)
 
             def on_release(_e):
                 save()
 
             def on_double(_e):  # çift tık: otomatik nokta tercihini aç/kapat
-                self._dots.set_auto_dot(not self._dots.auto_dot, time.monotonic())
+                with self._auto_dot_lock:
+                    self._auto_dot = not self._auto_dot
+                    value = self._auto_dot
+                self._dots.set_auto_dot(value, time.monotonic())
                 save()
+                if self._on_auto_dot_changed:
+                    try:
+                        self._on_auto_dot_changed(value)
+                    except Exception:
+                        log.exception("Nokta modu değişikliği bildirilemedi")
 
             def change_scale(direction: int):  # +1 büyüt, -1 küçült
                 self._scale = clamp_scale(self._scale + direction * SCALE_STEP)
@@ -396,6 +531,8 @@ class Arayuz:
 
             self._change_scale = change_scale
             self._set_dot_mode = set_dot_mode
+            self._set_size = set_size
+            self._save = save
             # fare tekerleği: yukarı büyüt, aşağı küçült
             canvas.bind("<MouseWheel>", lambda e: change_scale(1 if e.delta > 0 else -1))
             canvas.bind("<ButtonPress-1>", on_press)
@@ -407,7 +544,10 @@ class Arayuz:
             root.update_idletasks()
             _make_noactivate(root)
             if self._visible:
-                _set_window_visible(root, True)
+                _set_window_visible(root, True, prev_foreground)
+            else:
+                for delay in (50, 200, 600):  # gizli açılışta da Tk odağı almış olabilir
+                    root.after(delay, lambda: _give_back_focus(root, prev_foreground))
             self._root, self._canvas = root, canvas
             root.after(TICK_MS, self._tick)
             root.mainloop()
@@ -438,6 +578,10 @@ class Arayuz:
                     self._set_visible(not self._visible)
                 elif kind == "scale" and self._change_scale:
                     self._change_scale(val)
+                elif kind == "auto_dot":
+                    self._dots.set_auto_dot(val, now)
+                    if self._save:
+                        self._save()
                 elif kind == "stop":
                     root.destroy()
                     return
@@ -461,6 +605,12 @@ class Arayuz:
             return
         w, h = int(WIDTH * k), int(HEIGHT * k)
         pad, size = int(12 * k), max(7, int(10 * k))
+        text = v.text
+        if v.message:
+            lines, w, h = self._message_layout(v.text, size, k)
+            text = "\n".join(lines)
+        if self._set_size:
+            self._set_size((w, h) if (w, h) != (int(WIDTH * k), int(HEIGHT * k)) else None)
         c.delete("all")
         r = max(4, int(CORNER_RADIUS * k))
         c.create_polygon(rounded_points(w, h, r), smooth=True, fill=v.color,
@@ -474,12 +624,26 @@ class Arayuz:
             c.create_rectangle(pad, top, pad + (w - 2 * pad) * v.level, bottom,
                                fill=tema.TEXT, outline="")
         else:
-            c.create_text(w // 2, h // 2, text=v.text, fill=v.fg,
+            c.create_text(w // 2, h // 2, text=text, fill=v.fg, justify="center",
                           font=(tema.FONT_FAMILY, size))
             if v.dot:
                 d = max(3, int(4 * k))
                 cx, cy = pad + d, h // 2
                 c.create_oval(cx - d, cy - d, cx + d, cy + d, fill=tema.ACCENT, outline="")
+
+    def _message_layout(self, text: str, size: int, k: float):
+        """message_layout + yazı tipi ölçümü; her tick'te yeniden ölçmemek için önbellekli."""
+        key = (text, size, k)
+        if self._layout_cache and self._layout_cache[0] == key:
+            return self._layout_cache[1]
+        font = self._fonts.get(size)
+        if font is None:
+            from tkinter import font as tkfont
+            font = self._fonts[size] = tkfont.Font(root=self._root, family=tema.FONT_FAMILY,
+                                                   size=size)
+        result = message_layout(text, font.measure, font.metrics("linespace"), k)
+        self._layout_cache = (key, result)
+        return result
 
     @staticmethod
     def _draw_dot(c, d: int) -> None:

@@ -62,8 +62,14 @@ def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None]
                settings_fn: Callable[[], Settings] | None = None,
                on_toggle_window: Callable[[], None] | None = None,
                on_resize: Callable[[int], None] | None = None,
-               on_translate_window: Callable[[], None] | None = None) -> TrayHandle:
+               on_translate_window: Callable[[], None] | None = None,
+               on_toggle_dot: Callable[[], None] | None = None,
+               dot_checked: Callable[[], bool] | None = None) -> TrayHandle:
     hotkeys_fn = hotkeys_fn or (lambda: DEFAULT_HOTKEYS)
+
+    def toggle_dot(icon, item):
+        on_toggle_dot()
+        icon.update_menu()  # işaret yeni değeri göstersin
 
     def info(mode):
         # Yalnız bilgi satırı; metin güncel kısayolu gösterir.
@@ -79,6 +85,9 @@ def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None]
         *([pystray.MenuItem(t("tray.grow"), lambda icon, item: on_resize(1)),
            pystray.MenuItem(t("tray.shrink"), lambda icon, item: on_resize(-1))]
           if on_resize else []),
+        *([pystray.MenuItem(t("tray.auto_dot"), toggle_dot,
+                            checked=lambda item: bool(dot_checked()) if dot_checked else False)]
+          if on_toggle_dot else []),
         *([pystray.MenuItem(t("tray.open_translate"), lambda icon, item: on_translate_window())]
           if on_translate_window else []),
         pystray.MenuItem(t("tray.settings"), lambda icon, item: on_open_settings()),
