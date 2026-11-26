@@ -164,7 +164,7 @@ Recordings are written incrementally under `dikte/kayitlar/` and deleted when pr
 py -3 -m pytest -q
 ```
 
-The tests run without hardware, microphone, network, hotkeys or tray, using fakes (139 tests). They include checks that `tr.json` and `en.json` have the same keys and placeholders, and a scan that no user-facing Turkish text is left hard-coded outside `t()`.
+The tests run without hardware, microphone, network, hotkeys or tray, using fakes (140 tests). They include checks that `tr.json` and `en.json` have the same keys and placeholders, and a scan that no user-facing Turkish text is left hard-coded outside `t()`.
 
 ## Manual verification status (2026-11-26)
 

@@ -22,6 +22,17 @@ def test_placeholders_match_between_languages():
         assert set(PLACEHOLDER.findall(tr[key])) == set(PLACEHOLDER.findall(en[key])), key
 
 
+def test_every_language_pack_is_consistent_with_reference():
+    """Katkıyla gelen her lang/<kod>.json: _name var, anahtarlar tr'de var, yer tutucular aynı."""
+    tr = _pack("tr")
+    for path in sorted(i18n.LANG_DIR.glob("*.json")):
+        pack = json.loads(path.read_text(encoding="utf-8-sig"))
+        assert pack.get("_name"), path.name
+        assert set(pack) <= set(tr), f"{path.name}: bilinmeyen anahtar {set(pack) - set(tr)}"
+        for key, text in pack.items():
+            assert set(PLACEHOLDER.findall(text)) == set(PLACEHOLDER.findall(tr[key])),                 f"{path.name}: {key}"
+
+
 def test_every_supported_language_has_a_name():
     for code in LANGUAGES:
         assert f"lang.{code}" in _pack("tr") and f"lang.{code}" in _pack("en")
