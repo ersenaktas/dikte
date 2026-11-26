@@ -23,6 +23,17 @@ def validate_hotkeys(hk: dict) -> str | None:
     return None
 
 
+def _both(*fns):
+    """Aynı çağrıyı birden çok hedefe iletir; biri patlarsa diğerleri etkilenmez."""
+    def call(arg):
+        for fn in fns:
+            try:
+                fn(arg)
+            except Exception:
+                log.exception("Güncelleme iletilemedi")
+    return call
+
+
 def _run(settings_path: Path) -> int:
     # pythonw altında stdout/stderr None olur; model indirme ilerleme çubukları çökmesin.
     if sys.stdout is None or sys.stderr is None:
@@ -31,6 +42,7 @@ def _run(settings_path: Path) -> int:
         sys.stderr = sys.stderr or devnull
     # Donanım/arayüz modülleri yalnız gerçek çalıştırmada yüklenir.
     from dikte import asr, paste
+    from dikte.arayuz import Arayuz
     from dikte.ayarlar import open_settings_window
     from dikte.hotkeys import HotkeyListener
     from dikte.pipeline import Pipeline
@@ -46,33 +58,41 @@ def _run(settings_path: Path) -> int:
         return box["s"]
 
     ready = threading.Event()
+    arayuz = Arayuz()
+    arayuz.start()
+    # Tepsi + durum penceresi birlikte güncellenir.
+    notify = _both(lambda m: tray.notify(m), arayuz.show_message)
+    set_state = _both(lambda st: tray.set_state(st), arayuz.set_state)
 
     def on_saved():
         new = load_settings(settings_path)
         if new.load_error:
-            tray.notify(new.load_error)
+            notify(new.load_error)
             return
         err = validate_hotkeys(new.hotkeys)
         if err:
-            tray.notify(f"Ayarlar uygulanmadı: {err}")
+            notify(f"Ayarlar uygulanmadı: {err}")
             return
         box["s"] = new
         listener.update_hotkeys(new.hotkeys)
         tray.icon.update_menu()
-        tray.notify("Ayarlar uygulandı")
+        notify("Ayarlar uygulandı")
 
     def open_settings():
         open_settings_window(settings_path, on_saved)
 
     def quit_app():
         listener.stop()
+        arayuz.stop()
         tray.icon.stop()
 
-    tray = build_icon(open_settings, quit_app, hotkeys_fn=lambda: current().hotkeys)
+    tray = build_icon(open_settings, quit_app, hotkeys_fn=lambda: current().hotkeys,
+                       on_toggle_window=arayuz.toggle)
     pipeline = Pipeline(
         settings_provider=current,
         recorder_factory=lambda: Recorder(current().output_dir, current().min_record_ms,
-                                          current().max_record_s),
+                                          current().max_record_s,
+                                          on_level=arayuz.set_level),
         transcribe_fn=lambda wav, language: asr.transcribe(
             wav, current().asr_model, current().asr_device, language),
         translate_fn=lambda text, target_lang: translate_with_fallback(
@@ -80,13 +100,13 @@ def _run(settings_path: Path) -> int:
         paste_fn=paste.paste_text,
         copy_fn=paste.copy_only,
         window_fn=paste.foreground_window,
-        notify_fn=tray.notify,
-        state_fn=tray.set_state,
+        notify_fn=notify,
+        state_fn=set_state,
     )
 
     def on_start(mode: str) -> None:
         if not ready.is_set():
-            tray.notify("Model yükleniyor, birazdan deneyin")
+            notify("Model yükleniyor, birazdan deneyin")
             return
         pipeline.begin(mode)
 
@@ -94,24 +114,24 @@ def _run(settings_path: Path) -> int:
 
     def warm_up():
         s = current()
-        tray.notify("Model yükleniyor…")
+        notify("Model yükleniyor…")
         asr.preload(s.asr_model, s.asr_device)
         ready.set()
-        tray.set_state("idle")
-        tray.notify("Hazır")
+        set_state("idle")
+        notify("Hazır")
 
     def setup(icon):
         icon.visible = True
         s = current()
         if s.load_error:
-            tray.notify(f"{s.load_error} — varsayılan ayarlar kullanılıyor")
+            notify(f"{s.load_error} — varsayılan ayarlar kullanılıyor")
         err = validate_hotkeys(s.hotkeys)
         if err:
-            tray.notify(f"Kısayol hatası: {err}")
+            notify(f"Kısayol hatası: {err}")
         listener.start()
         threading.Thread(target=warm_up, daemon=True).start()
 
-    tray.set_state("loading")
+    set_state("loading")
     try:
         tray.icon.run(setup=setup)
     except KeyboardInterrupt:

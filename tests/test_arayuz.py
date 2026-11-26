@@ -1,0 +1,62 @@
+from dikte.arayuz import MESSAGE_TTL_S, STYLES, ViewModel, format_elapsed
+
+
+def test_state_maps_to_color_and_text():
+    vm = ViewModel()
+    for state, (color, text) in STYLES.items():
+        if state == "recording":
+            continue
+        vm.set_state(state, 0.0)
+        v = vm.view(0.0)
+        assert (v.color, v.text, v.show_level) == (color, text, False)
+
+
+def test_unknown_state_falls_back_to_idle():
+    vm = ViewModel()
+    vm.set_state("garip", 0.0)
+    assert vm.view(0.0).text == STYLES["idle"][1]
+
+
+def test_recording_shows_elapsed_and_level():
+    vm = ViewModel()
+    vm.set_state("recording", 10.0)
+    vm.set_level(0.6)
+    v = vm.view(75.0)
+    assert v.show_level and v.level == 0.6
+    assert v.color == STYLES["recording"][0] and v.text.endswith("1:05")
+
+
+def test_level_is_clamped_and_decays():
+    vm = ViewModel()
+    vm.set_level(5.0)
+    assert vm.level == 1.0
+    vm.decay()
+    assert vm.level < 1.0
+    vm.set_level(0.1)  # düşük seviye, sönen çubuğu aşağı çekmez
+    assert vm.level > 0.5
+
+
+def test_new_recording_resets_level():
+    vm = ViewModel()
+    vm.set_level(0.9)
+    vm.set_state("recording", 0.0)
+    assert vm.level == 0.0
+
+
+def test_message_expires_back_to_state():
+    vm = ViewModel()
+    vm.set_state("idle", 0.0)
+    vm.show_message("Ses algılanamadı", 100.0)
+    assert vm.view(100.0 + MESSAGE_TTL_S - 0.1).text == "Ses algılanamadı"
+    assert vm.view(100.0 + MESSAGE_TTL_S + 0.1).text == STYLES["idle"][1]
+
+
+def test_recording_takes_priority_over_message():
+    vm = ViewModel()
+    vm.show_message("eski mesaj", 0.0)
+    vm.set_state("recording", 1.0)
+    assert vm.view(2.0).text.startswith("Kayıt")
+
+
+def test_format_elapsed():
+    assert format_elapsed(0) == "0:00" and format_elapsed(61.9) == "1:01"

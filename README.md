@@ -14,6 +14,10 @@ py -3 -m pip install -r requirements.txt
 
 Tepsi simgesi: **sarı** model yükleniyor, **mavi** hazır, **kırmızı** kayıt sürüyor.
 
+## Durum penceresi
+
+Ekranın altında ortada küçük, yarı saydam bir pencere durumu gösterir (yükleniyor, hazır, kayıt, yazıya çevriliyor) ve kayıt sırasında canlı ses seviyesi çubuğu ile geçen süreyi çizer; bildirim metinleri de burada ~4 sn görünür. Odağı almaz, yapıştırma hedefi bozulmaz. Tepsi menüsü → **Pencereyi göster/gizle**. Kaydın tepe seviyesi çok düşükse (sessizlik) ses yazıya çevrilmeden "mikrofon seviyesi çok düşük" denir.
+
 ## Kısayollar
 
 Basılı tut → konuş → bırak.
@@ -66,7 +70,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (44 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (56 test).
 
 ## Elle doğrulanacak (henüz yapılmadı)
 
