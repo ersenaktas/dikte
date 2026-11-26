@@ -77,3 +77,44 @@ def test_route_end_ignores_translate_window():
     entry.route_end("translate_window", ended.append)
     entry.route_end("dictate", ended.append)
     assert ended == ["dictate"]
+
+
+def _selection_router(status):
+    calls, ready, kw = _router()
+    kw["selection_fn"] = lambda: calls.append("selection") or status
+    kw["spawn"] = lambda fn: (calls.append("spawn"), fn())
+    return calls, ready, kw
+
+
+def test_translate_window_no_selection_opens_window_after_trying_selection():
+    calls, ready, kw = _selection_router("no_selection")
+    entry.route_start("translate_window", ready, **kw)  # model yüklenmemiş: yine de çalışır
+    assert calls == ["spawn", "selection", "open"]
+
+
+def test_translate_window_with_selection_does_not_open_window():
+    for status in ("pasted", "translate_failed", "focus_changed", "paste_failed", "busy"):
+        calls, ready, kw = _selection_router(status)
+        entry.route_start("translate_window", ready, **kw)
+        assert calls == ["spawn", "selection"], status
+
+
+def test_translate_window_selection_runs_off_hook_thread():
+    calls, ready, kw = _selection_router("pasted")
+    deferred = []
+    kw["spawn"] = deferred.append  # çalıştırılmadı: kanca callback'i hemen döner
+    entry.route_start("translate_window", ready, **kw)
+    assert calls == [] and len(deferred) == 1
+    deferred[0]()
+    assert calls == ["selection"]
+
+
+def test_translate_window_selection_crash_notifies_and_does_not_open():
+    calls, ready, kw = _selection_router("x")
+
+    def boom():
+        raise RuntimeError("x")
+
+    kw["selection_fn"] = boom
+    entry.route_start("translate_window", ready, **kw)
+    assert ("notify", "Seçim çevirisi başarısız") in calls and "open" not in calls

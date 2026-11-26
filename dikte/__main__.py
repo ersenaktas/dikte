@@ -26,10 +26,33 @@ def validate_hotkeys(hk: dict) -> str | None:
 TRANSLATE_WINDOW = "translate_window"  # basılı tutulmaz: tek basış pencereyi açar
 
 
-def route_start(mode: str, ready, begin, open_window, notify) -> None:
-    """Kısayol basışını yönlendirir: pencere modu kayıt hattına girmez, model yüklenmesini beklemez."""
+def _spawn(fn) -> None:
+    threading.Thread(target=fn, daemon=True).start()
+
+
+def route_start(mode: str, ready, begin, open_window, notify, selection_fn=None,
+                spawn=_spawn) -> None:
+    """Kısayol basışını yönlendirir: pencere modu kayıt hattına girmez, model yüklenmesini beklemez.
+
+    selection_fn verilmişse (translate_selection: durum döndürür) önce seçili metin yerinde
+    çevrilmeye çalışılır; kanca thread'i bloklanmasın diye worker thread'de koşar. Seçim yoksa
+    ("no_selection") pencere açılır. selection_fn yoksa doğrudan pencere açılır."""
     if mode == TRANSLATE_WINDOW:
-        open_window()
+        if selection_fn is None:
+            open_window()
+            return
+
+        def work():
+            try:
+                status = selection_fn()
+            except Exception:
+                log.exception("Seçim çevirisi beklenmedik hatayla bitti")
+                notify("Seçim çevirisi başarısız")
+                return
+            if status == "no_selection":
+                open_window()
+
+        spawn(work)
         return
     if not ready.is_set():
         notify("Model yükleniyor, birazdan deneyin")
@@ -70,14 +93,14 @@ def _run(settings_path: Path) -> int:
     logging.basicConfig(filename=settings_path.parent / "dikte.log", encoding="utf-8",
                         level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     # Donanım/arayüz modülleri yalnız gerçek çalıştırmada yüklenir.
-    from dikte import asr, paste
+    from dikte import asr, paste, secim
     from dikte.arayuz import Arayuz
     from dikte.ayarlar import open_settings_window
     from dikte.cevir import open_translate_window
     from dikte.hotkeys import HotkeyListener
     from dikte.pipeline import Pipeline
     from dikte.recorder import Recorder
-    from dikte.translate import translate_with_fallback
+    from dikte.translate import translate_between, translate_with_fallback
     from dikte.tray import build_icon
 
     if not settings_path.exists():
@@ -138,9 +161,16 @@ def _run(settings_path: Path) -> int:
         state_fn=set_state,
     )
 
+    def selection_fn() -> str:
+        a, b = current().selection_languages
+        return secim.translate_selection(
+            translate_fn=lambda text: translate_between(text, a, b, current()),
+            paste_fn=paste.paste_text, window_fn=paste.foreground_window, notify_fn=notify)
+
     def on_start(mode: str) -> None:
         route_start(mode, ready, pipeline.begin,
-                    lambda: open_translate_window(current, translate_with_fallback), notify)
+                    lambda: open_translate_window(current, translate_with_fallback), notify,
+                    selection_fn=selection_fn)
 
     def on_end(mode: str) -> None:
         route_end(mode, pipeline.end_async)
