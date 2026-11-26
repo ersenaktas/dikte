@@ -62,8 +62,9 @@ def _run(settings_path: Path) -> int:
     ready = threading.Event()
     arayuz = Arayuz()
     arayuz.start()
-    # Tepsi + durum penceresi birlikte güncellenir.
-    notify = _both(lambda m: tray.notify(m), arayuz.show_message)
+    # Mesajlar yalnız durum penceresinde görünür; sağdaki Windows bildirimleri dikkat dağıtıyordu.
+    # Tepsi simgesinin rengi (state) yine güncellenir.
+    notify = arayuz.show_message
     set_state = _both(lambda st: tray.set_state(st), arayuz.set_state)
 
     def on_saved():
