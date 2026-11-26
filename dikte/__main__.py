@@ -23,6 +23,25 @@ def validate_hotkeys(hk: dict) -> str | None:
     return None
 
 
+TRANSLATE_WINDOW = "translate_window"  # basılı tutulmaz: tek basış pencereyi açar
+
+
+def route_start(mode: str, ready, begin, open_window, notify) -> None:
+    """Kısayol basışını yönlendirir: pencere modu kayıt hattına girmez, model yüklenmesini beklemez."""
+    if mode == TRANSLATE_WINDOW:
+        open_window()
+        return
+    if not ready.is_set():
+        notify("Model yükleniyor, birazdan deneyin")
+        return
+    begin(mode)
+
+
+def route_end(mode: str, end) -> None:
+    if mode != TRANSLATE_WINDOW:
+        end(mode)
+
+
 def _both(*fns):
     """Aynı çağrıyı birden çok hedefe iletir; biri patlarsa diğerleri etkilenmez."""
     def call(arg):
@@ -120,12 +139,13 @@ def _run(settings_path: Path) -> int:
     )
 
     def on_start(mode: str) -> None:
-        if not ready.is_set():
-            notify("Model yükleniyor, birazdan deneyin")
-            return
-        pipeline.begin(mode)
+        route_start(mode, ready, pipeline.begin,
+                    lambda: open_translate_window(current, translate_with_fallback), notify)
 
-    listener = HotkeyListener(current().hotkeys, on_start=on_start, on_end=pipeline.end_async)
+    def on_end(mode: str) -> None:
+        route_end(mode, pipeline.end_async)
+
+    listener = HotkeyListener(current().hotkeys, on_start=on_start, on_end=on_end)
 
     def warm_up():
         s = current()

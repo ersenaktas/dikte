@@ -3,7 +3,8 @@ from pathlib import Path
 import json
 import os
 
-DEFAULT_HOTKEYS = {"dictate": "f8", "tr_to_en": "f9", "en_to_tr": "f10"}
+DEFAULT_HOTKEYS = {"dictate": "f8", "tr_to_en": "f9", "en_to_tr": "f10",
+                   "translate_window": "f7"}
 DEFAULT_DICTATE_LANGUAGES = ["tr", "en"]
 DEFAULT_TRANSLATE_MODES = {"tr_to_en": ["tr", "en"], "en_to_tr": ["en", "tr"]}
 # Desteklenen diller: ISO kodu → Türkçe ad (ayarlar penceresi ve tepsi menüsü bunu kullanır)
