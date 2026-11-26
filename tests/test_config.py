@@ -57,3 +57,55 @@ def test_save_and_reload_roundtrip(tmp_path):
 def test_default_path_is_next_to_package():
     assert DEFAULT_SETTINGS_PATH.name == "settings.json"
     assert DEFAULT_SETTINGS_PATH.parent.name == "dikte"
+
+
+def test_language_defaults(tmp_path):
+    s = load_settings(tmp_path / "yok.json")
+    assert s.dictate_languages == ["tr", "en"]
+    assert s.translate_modes == {"tr_to_en": ["tr", "en"], "en_to_tr": ["en", "tr"]}
+
+
+def test_languages_dict_has_expected_entries():
+    from dikte.config import LANGUAGES
+    assert len(LANGUAGES) == 15
+    assert LANGUAGES["tr"] == "Türkçe" and LANGUAGES["az"] == "Azerbaycanca"
+
+
+def test_language_settings_roundtrip(tmp_path):
+    f = tmp_path / "s.json"
+    s = load_settings(f)
+    s.dictate_languages = ["de", "tr"]
+    s.translate_modes = {"tr_to_en": ["tr", "de"], "en_to_tr": ["fr", "tr"]}
+    save_settings(s, f)
+    s2 = load_settings(f)
+    assert s2.dictate_languages == ["de", "tr"]
+    assert s2.translate_modes["tr_to_en"] == ["tr", "de"]
+    assert s2.translate_modes["en_to_tr"] == ["fr", "tr"]
+
+
+def test_invalid_language_codes_fall_back_silently(tmp_path):
+    f = tmp_path / "s.json"
+    f.write_text(json.dumps({
+        "dictate_languages": ["xx", "DE", "de"],
+        "translate_modes": {"tr_to_en": ["tr", "tr"], "en_to_tr": ["zz", "tr"]},
+    }), encoding="utf-8")
+    s = load_settings(f)
+    assert s.dictate_languages == ["de"]  # geçersiz atılır, tekrar silinir, büyük harf düzelir
+    assert s.translate_modes == {"tr_to_en": ["tr", "en"], "en_to_tr": ["en", "tr"]}
+    assert s.load_error is None
+
+
+def test_garbage_language_types_fall_back(tmp_path):
+    f = tmp_path / "s.json"
+    f.write_text(json.dumps({"dictate_languages": "tr", "translate_modes": [1]}), encoding="utf-8")
+    s = load_settings(f)
+    assert s.dictate_languages == ["tr", "en"]
+    assert s.translate_modes["tr_to_en"] == ["tr", "en"]
+
+
+def test_missing_mode_filled_with_default(tmp_path):
+    f = tmp_path / "s.json"
+    f.write_text(json.dumps({"translate_modes": {"tr_to_en": ["tr", "de"]}}), encoding="utf-8")
+    s = load_settings(f)
+    assert s.translate_modes["tr_to_en"] == ["tr", "de"]
+    assert s.translate_modes["en_to_tr"] == ["en", "tr"]

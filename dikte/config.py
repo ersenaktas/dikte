@@ -4,6 +4,15 @@ import json
 import os
 
 DEFAULT_HOTKEYS = {"dictate": "f8", "tr_to_en": "f9", "en_to_tr": "f10"}
+DEFAULT_DICTATE_LANGUAGES = ["tr", "en"]
+DEFAULT_TRANSLATE_MODES = {"tr_to_en": ["tr", "en"], "en_to_tr": ["en", "tr"]}
+# Desteklenen diller: ISO kodu → Türkçe ad (ayarlar penceresi ve tepsi menüsü bunu kullanır)
+LANGUAGES = {
+    "tr": "Türkçe", "en": "İngilizce", "de": "Almanca", "fr": "Fransızca",
+    "es": "İspanyolca", "it": "İtalyanca", "pt": "Portekizce", "ru": "Rusça",
+    "ar": "Arapça", "fa": "Farsça", "nl": "Felemenkçe", "ja": "Japonca",
+    "zh": "Çince", "ko": "Korece", "az": "Azerbaycanca",
+}
 DEFAULT_SETTINGS_PATH = Path(__file__).resolve().parent / "settings.json"
 
 
@@ -22,8 +31,37 @@ class Settings:
     local_base_url: str = "http://127.0.0.1:1234/v1"
     local_model: str = ""
     language_auto: bool = True
+    dictate_languages: list[str] = field(default_factory=lambda: list(DEFAULT_DICTATE_LANGUAGES))
+    translate_modes: dict[str, list[str]] = field(
+        default_factory=lambda: {m: list(p) for m, p in DEFAULT_TRANSLATE_MODES.items()})
     output_dir: Path = Path("kayitlar")
     load_error: str | None = field(default=None, repr=False)
+
+
+def normalize_dictate_languages(value) -> list[str]:
+    """Geçerli, tekrarsız dil kodları; geçersizse varsayılan."""
+    if not isinstance(value, (list, tuple)):
+        return list(DEFAULT_DICTATE_LANGUAGES)
+    langs = []
+    for code in value:
+        if isinstance(code, str) and code.strip().lower() in LANGUAGES                 and code.strip().lower() not in langs:
+            langs.append(code.strip().lower())
+    return langs or list(DEFAULT_DICTATE_LANGUAGES)
+
+
+def normalize_translate_modes(value) -> dict[str, list[str]]:
+    """Eksik/geçersiz modlar varsayılana düşer; [kaynak, hedef] farklı ve desteklenen olmalı."""
+    value = value if isinstance(value, dict) else {}
+    out = {}
+    for mode, default in DEFAULT_TRANSLATE_MODES.items():
+        pair = value.get(mode)
+        if (isinstance(pair, (list, tuple)) and len(pair) == 2
+                and all(isinstance(c, str) and c.strip().lower() in LANGUAGES for c in pair)
+                and pair[0].strip().lower() != pair[1].strip().lower()):
+            out[mode] = [pair[0].strip().lower(), pair[1].strip().lower()]
+        else:
+            out[mode] = list(default)
+    return out
 
 
 def load_settings(path: Path | None = None) -> Settings:
@@ -38,6 +76,8 @@ def load_settings(path: Path | None = None) -> Settings:
     hotkeys = {**DEFAULT_HOTKEYS, **data.pop("hotkeys", {})}
     known = {f for f in Settings.__dataclass_fields__ if f not in ("hotkeys", "load_error")}
     s = Settings(hotkeys=hotkeys, **{k: v for k, v in data.items() if k in known})
+    s.dictate_languages = normalize_dictate_languages(s.dictate_languages)
+    s.translate_modes = normalize_translate_modes(s.translate_modes)
     s.output_dir = Path(s.output_dir)
     if not s.output_dir.is_absolute():
         s.output_dir = path.parent / s.output_dir
