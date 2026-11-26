@@ -60,7 +60,8 @@ def _run(settings_path: Path) -> int:
         return box["s"]
 
     ready = threading.Event()
-    arayuz = Arayuz(pos_path=settings_path.parent / "pencere.json")
+    arayuz = Arayuz(pos_path=settings_path.parent / "pencere.json",
+                    on_settings=lambda: open_settings())  # open_settings aşağıda tanımlı
     arayuz.start()
     # Mesajlar yalnız durum penceresinde görünür; sağdaki Windows bildirimleri dikkat dağıtıyordu.
     # Tepsi simgesinin rengi (state) yine güncellenir.

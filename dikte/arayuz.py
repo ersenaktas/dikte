@@ -120,8 +120,10 @@ def _make_noactivate(widget) -> None:
 
 
 class Arayuz:
-    def __init__(self, visible: bool = True, pos_path: Path | None = None):
+    def __init__(self, visible: bool = True, pos_path: Path | None = None,
+                 on_settings=None):
         self._pos_path = pos_path  # sürüklenen pencerenin konumu burada saklanır
+        self._on_settings = on_settings  # sağ tıklayınca çağrılır
         self._q: queue.Queue = queue.Queue()
         self._vm = ViewModel()
         self._visible = visible
@@ -186,6 +188,8 @@ class Arayuz:
             canvas.bind("<ButtonPress-1>", on_press)
             canvas.bind("<B1-Motion>", on_motion)
             canvas.bind("<ButtonRelease-1>", on_release)
+            if self._on_settings:
+                canvas.bind("<Button-3>", lambda _e: self._on_settings())  # sağ tık → Ayarlar
             root.update_idletasks()
             _make_noactivate(root)
             if not self._visible:
