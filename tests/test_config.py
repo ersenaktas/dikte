@@ -132,3 +132,28 @@ def test_selection_languages_default_roundtrip_and_invalid(tmp_path):
     for bad in (["tr", "tr"], ["auto", "en"], ["tr"], "tr,en", ["zz", "en"], [1, 2], None):
         assert nsl(bad) == ["tr", "en"]
     assert nsl([" DE ", "En"]) == ["de", "en"]
+
+
+def test_offline_settings_defaults_and_normalize(tmp_path):
+    from dikte.config import normalize_translate_provider
+    s = load_settings(tmp_path / "yok.json")
+    assert s.offline_fallback is True and s.translate_provider == "api"
+    for value, expected in (("offline", "offline"), (" LOCAL ", "local"), ("api", "api"),
+                            ("bilinmeyen", "api"), (None, "api"), (3, "api")):
+        assert normalize_translate_provider(value) == expected
+    f = tmp_path / "s.json"
+    f.write_text(json.dumps({"translate_provider": "offline", "offline_fallback": False}),
+                 encoding="utf-8")
+    s = load_settings(f)
+    assert s.translate_provider == "offline" and s.offline_fallback is False
+    f.write_text(json.dumps({"translate_provider": "xyz", "offline_fallback": "evet"}),
+                 encoding="utf-8")
+    s = load_settings(f)
+    assert s.translate_provider == "api" and s.offline_fallback is True
+
+
+def test_example_settings_has_offline_keys():
+    example = json.loads((Path(DEFAULT_SETTINGS_PATH).parent / "settings.example.json")
+                         .read_text(encoding="utf-8"))
+    assert example["offline_fallback"] is True
+    assert example["translate_provider"] in ("api", "local", "offline")

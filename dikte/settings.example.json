@@ -15,6 +15,7 @@
   "fallback_to_local": true,
   "local_base_url": "http://127.0.0.1:1234/v1",
   "local_model": "",
+  "offline_fallback": true,
   "language_auto": true,
   "dictate_languages": ["tr", "en"],
   "translate_modes": {

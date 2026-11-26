@@ -9,3 +9,17 @@ def _turkish_ui():
     i18n.set_language("tr")
     yield
     i18n.set_language("tr")
+
+
+@pytest.fixture(autouse=True)
+def _no_offline_model(monkeypatch):
+    """Testler gerçek HF önbelleğine/modele dokunmaz: çevrimdışı model varsayılan olarak 'yok'.
+    Çevrimdışı yolu deneyen testler bunları kendileri yamalar."""
+    from dikte import offline_mt
+
+    def no_model(*a, **kw):
+        raise AssertionError("testte gerçek çevrimdışı model çağrıldı")
+
+    monkeypatch.setattr(offline_mt, "is_available", lambda cache_dir=None: False)
+    monkeypatch.setattr(offline_mt, "_get_model", no_model)
+    monkeypatch.setattr(offline_mt, "_model", None)

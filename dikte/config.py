@@ -21,6 +21,8 @@ LANGUAGES = {
 # "Otomatik": Whisper tüm dillerle kendisi algılar. Dikte dili ve çeviri kaynağı olabilir;
 # hedef dil olamaz. Bilerek LANGUAGES'a eklenmedi (hedef seçeneklerinde çıkmasın).
 AUTO = "auto"  # arayüzdeki adı: language_name(AUTO)
+# Çeviri sağlayıcısı: api (birincil API), local (Ollama/LM Studio), offline (yalnız NLLB-200)
+TRANSLATE_PROVIDERS = ("api", "local", "offline")
 DEFAULT_SETTINGS_PATH = Path(__file__).resolve().parent / "settings.json"
 
 
@@ -38,6 +40,7 @@ class Settings:
     fallback_to_local: bool = True
     local_base_url: str = "http://127.0.0.1:1234/v1"
     local_model: str = ""
+    offline_fallback: bool = True  # model yerelde varsa son çare; indirmeyi tetiklemez
     language_auto: bool = True
     dictate_languages: list[str] = field(default_factory=lambda: list(DEFAULT_DICTATE_LANGUAGES))
     translate_modes: dict[str, list[str]] = field(
@@ -53,6 +56,12 @@ def language_name(code: str) -> str:
     """Dil kodunun arayüz dilindeki adı (lang.<kod>); "auto" → Otomatik/Auto."""
     name = t(f"lang.{code}")
     return name if name != f"lang.{code}" else LANGUAGES.get(code, code)
+
+
+def normalize_translate_provider(value) -> str:
+    """api / local / offline; bilinmeyen değer "api"."""
+    code = value.strip().lower() if isinstance(value, str) else ""
+    return code if code in TRANSLATE_PROVIDERS else TRANSLATE_PROVIDERS[0]
 
 
 def normalize_ui_language(value) -> str:
@@ -116,6 +125,9 @@ def load_settings(path: Path | None = None) -> Settings:
     s.translate_modes = normalize_translate_modes(s.translate_modes)
     s.selection_languages = normalize_selection_languages(s.selection_languages)
     s.ui_language = normalize_ui_language(s.ui_language)
+    s.translate_provider = normalize_translate_provider(s.translate_provider)
+    if not isinstance(s.offline_fallback, bool):
+        s.offline_fallback = True
     s.output_dir = Path(s.output_dir)
     if not s.output_dir.is_absolute():
         s.output_dir = path.parent / s.output_dir
