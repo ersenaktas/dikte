@@ -1,0 +1,35 @@
+from dikte.ayarlar import (choice_to_code, code_to_choice, language_choices,
+                           parse_language_list, validate_pair)
+from dikte.config import LANGUAGES, Settings
+from dikte.tray import mode_label
+
+
+def test_choice_code_roundtrip():
+    assert code_to_choice("tr") == "tr – Türkçe"
+    assert choice_to_code("tr – Türkçe") == "tr"
+    assert choice_to_code("EN") == "en"
+    assert len(language_choices()) == len(LANGUAGES)
+    assert all(choice_to_code(c) in LANGUAGES for c in language_choices())
+
+
+def test_parse_language_list():
+    assert parse_language_list("tr, en") == ["tr", "en"]
+    assert parse_language_list(" DE;fr tr,de") == ["de", "fr", "tr"]
+    assert parse_language_list("") is None
+    assert parse_language_list("tr,xx") is None
+
+
+def test_validate_pair():
+    assert validate_pair("tr", "en", "F9") is None
+    assert "aynı" in validate_pair("tr", "tr", "F9")
+    assert validate_pair("", "en", "F9") is not None
+
+
+def test_tray_labels_default_and_custom():
+    s = Settings()
+    assert mode_label("dictate", s) == "Dikte"
+    assert mode_label("tr_to_en", s) == "Türkçe→İngilizce"
+    assert mode_label("en_to_tr", s) == "İngilizce→Türkçe"
+    s.translate_modes["tr_to_en"] = ["de", "fr"]
+    assert mode_label("tr_to_en", s) == "Almanca→Fransızca"
+    assert mode_label("tr_to_en") == "Türkçe→İngilizce"  # ayar verilmezse varsayılan

@@ -5,12 +5,19 @@ import logging
 import pystray
 from PIL import Image, ImageDraw
 
-from dikte.config import DEFAULT_HOTKEYS
+from dikte.config import DEFAULT_HOTKEYS, LANGUAGES, Settings, normalize_translate_modes
 
 log = logging.getLogger(__name__)
 
 COLORS = {"idle": (40, 110, 220), "recording": (220, 40, 40), "loading": (230, 190, 30)}
-LABELS = {"dictate": "Dikte", "tr_to_en": "Türkçe→İngilizce", "en_to_tr": "İngilizce→Türkçe"}
+
+
+def mode_label(mode: str, settings: Settings | None = None) -> str:
+    """Menü satırı adı: dikte sabit, çeviri modları ayardaki dillerden türer."""
+    if mode == "dictate":
+        return "Dikte"
+    pair = normalize_translate_modes(settings.translate_modes if settings else None)[mode]
+    return "→".join(LANGUAGES[c] for c in pair)
 
 
 def _circle(color) -> Image.Image:
@@ -35,6 +42,7 @@ class TrayHandle:
 
 def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None],
                hotkeys_fn: Callable[[], dict] | None = None,
+               settings_fn: Callable[[], Settings] | None = None,
                on_toggle_window: Callable[[], None] | None = None,
                on_resize: Callable[[int], None] | None = None) -> TrayHandle:
     hotkeys_fn = hotkeys_fn or (lambda: DEFAULT_HOTKEYS)
@@ -42,7 +50,7 @@ def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None]
     def info(mode):
         # Yalnız bilgi satırı; metin güncel kısayolu gösterir.
         return pystray.MenuItem(
-            lambda item: f"{LABELS[mode]} ({hotkeys_fn().get(mode, '?').upper()})",
+            lambda item: f"{mode_label(mode, settings_fn() if settings_fn else None)} ({hotkeys_fn().get(mode, '?').upper()})",
             None, enabled=False)
 
     menu = pystray.Menu(

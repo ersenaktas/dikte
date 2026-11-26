@@ -5,7 +5,7 @@ import logging
 import os
 import threading
 
-from dikte.config import load_settings, save_settings
+from dikte.config import LANGUAGES, load_settings, save_settings
 
 log = logging.getLogger(__name__)
 
@@ -32,6 +32,43 @@ def _capture_key(event, var) -> str | None:
         return None  # Tab ile alanlar arası gezinme sürsün
     var.set(key)
     return "break"  # tuş kutuya yazılmasın
+
+
+def language_choices() -> list[str]:
+    """Açılır liste değerleri: 'tr – Türkçe'."""
+    return [f"{code} – {name}" for code, name in LANGUAGES.items()]
+
+
+def choice_to_code(choice: str) -> str:
+    """'tr – Türkçe' → 'tr' (kod olarak yazılmışsa olduğu gibi)."""
+    return choice.split("–")[0].strip().lower()
+
+
+def code_to_choice(code: str) -> str:
+    return f"{code} – {LANGUAGES[code]}" if code in LANGUAGES else code
+
+
+def parse_language_list(text: str) -> list[str] | None:
+    """'tr, en' → ['tr','en']; boş ya da bilinmeyen kod varsa None."""
+    codes = []
+    for part in text.replace(";", ",").replace(" ", ",").split(","):
+        code = part.strip().lower()
+        if not code:
+            continue
+        if code not in LANGUAGES:
+            return None
+        if code not in codes:
+            codes.append(code)
+    return codes or None
+
+
+def validate_pair(source: str, target: str, label: str) -> str | None:
+    """Çeviri çifti hata iletisi; geçerliyse None."""
+    if source not in LANGUAGES or target not in LANGUAGES:
+        return f"{label}: dil seçin"
+    if source == target:
+        return f"{label}: konuşulan ve çevrilecek dil aynı olamaz"
+    return None
 
 
 def open_settings_window(settings_path: Path, on_saved: Callable[[], None]) -> None:
@@ -78,6 +115,28 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
             w.bind("<KeyPress>", lambda e, v=var: _capture_key(e, v))  # kutuya tıkla, tuşa bas
             add(f"Kısayol: {label}", w)
 
+        dl_var, w = entry(", ".join(s.dictate_languages))
+        add("Dikte dilleri (örn. tr,en)", w)
+
+        pair_vars = {}
+        for mode, label in (("tr_to_en", "F9 çeviri"), ("en_to_tr", "F10 çeviri")):
+            src, dst = s.translate_modes[mode]
+            sv = tk.StringVar(root, value=code_to_choice(src))
+            dv = tk.StringVar(root, value=code_to_choice(dst))
+            pair_vars[mode] = (sv, dv, label)
+            box = ttk.Frame(frm)
+            ttk.Combobox(box, textvariable=sv, state="readonly", width=16,
+                         values=language_choices()).pack(side="left")
+            ttk.Label(box, text=" → ").pack(side="left")
+            ttk.Combobox(box, textvariable=dv, state="readonly", width=16,
+                         values=language_choices()).pack(side="left")
+            add(f"{label} (konuşulan → çevrilecek)", box)
+
+        msg_var = tk.StringVar(root, value="")
+        ttk.Label(frm, textvariable=msg_var, foreground="#c00").grid(
+            row=row, column=0, columnspan=2, sticky="w")
+        row += 1
+
         model_var = tk.StringVar(root, value=s.asr_model)
         add("ASR modeli", ttk.Combobox(frm, textvariable=model_var, state="readonly",
                                       values=("small", "medium", "large-v3")))
@@ -103,7 +162,21 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
         add("Yerel model", w)
 
         def save():
+            dictate_langs = parse_language_list(dl_var.get())
+            if dictate_langs is None:
+                msg_var.set("Dikte dilleri: geçerli kodlar girin (örn. tr,en)")
+                return
+            modes = {}
+            for mode, (sv, dv, label) in pair_vars.items():
+                pair = [choice_to_code(sv.get()), choice_to_code(dv.get())]
+                err = validate_pair(pair[0], pair[1], label)
+                if err:
+                    msg_var.set(err)
+                    return
+                modes[mode] = pair
             new = load_settings(settings_path)
+            new.dictate_languages = dictate_langs
+            new.translate_modes = modes
             new.hotkeys = {m: v.get().strip().lower() for m, v in hk_vars.items()}
             new.asr_model = model_var.get()
             new.translate_provider = provider_var.get()

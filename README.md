@@ -35,13 +35,27 @@ Ekranın altında küçük, yarı saydam bir pencere durumu gösterir (yükleniy
 
 Basılı tut → konuş → bırak.
 
+Varsayılan kısayollar ve diller (ikisi de ayarlardan değişir):
+
 | Tuş | İş |
 |-----|----|
-| F8  | Dikte: konuşulan metin olduğu gibi yapıştırılır (dil otomatik) |
-| F9  | Türkçe konuş → İngilizce yapıştırılır |
-| F10 | İngilizce konuş → Türkçe yapıştırılır |
+| F8  | Dikte: konuşulan metin olduğu gibi yapıştırılır (dil, `dictate_languages` arasından otomatik) |
+| F9  | Türkçe konuş → İngilizce yapıştırılır (`translate_modes.tr_to_en`) |
+| F10 | İngilizce konuş → Türkçe yapıştırılır (`translate_modes.en_to_tr`) |
 
-F8'de dil otomatik algılanır ama **yalnız Türkçe ve İngilizce arasında** (`asr.DICTATE_LANGUAGES`). Önceden tüm diller aday olduğu için kısa/karışık konuşmada Rusça gibi yanlış dil seçilebiliyordu (günlükte `ru`, olasılık 0,37). F9/F10'da dil zaten sabittir.
+### Diller
+
+Ayarlar penceresinde: **Dikte dilleri** (virgülle ayrılmış kodlar, örn. `tr,en`) ve F9/F10 için **konuşulan → çevrilecek** dil açılır listeleri. Ya da `settings.json`:
+
+```json
+"dictate_languages": ["tr", "en"],
+"translate_modes": {"tr_to_en": ["tr", "en"], "en_to_tr": ["en", "tr"]}
+```
+
+- `dictate_languages`: F8'de Whisper'ın seçebileceği adaylar. Birden çok dil varsa algılama yalnız bunlar arasında yapılır (tüm diller aday olunca kısa konuşmada Rusça gibi yanlış dil seçilebiliyordu). Tek dil varsa dil sabitlenir, algılama yapılmaz. `language_auto` kapalıysa listedeki ilk dil sabit kullanılır.
+- `translate_modes`: `[konuşulan dil, çevrilecek dil]`. Mod adları (`tr_to_en`, `en_to_tr`) kısayol anahtarlarıdır ve dilden bağımsız olarak sabit kalır; F9 yalnız adı gereği "Türkçe→İngilizce" olmak zorunda değildir. Aynı dil iki yana seçilemez.
+- Geçersiz ya da bilinmeyen kodlar sessizce varsayılana düşer. Tepsi menüsündeki satırlar (örn. "Türkçe→İngilizce (F9)") ayardaki dillerden türer.
+- Desteklenen diller (`config.LANGUAGES`): tr Türkçe, en İngilizce, de Almanca, fr Fransızca, es İspanyolca, it İtalyanca, pt Portekizce, ru Rusça, ar Arapça, fa Farsça, nl Felemenkçe, ja Japonca, zh Çince, ko Korece, az Azerbaycanca.
 
 0,4 saniyeden kısa basışlar yok sayılır (`min_record_ms`). Kayıt `max_record_s` (varsayılan 600 sn) sonunda kendiliğinden biter. Model yüklenirken basılan kısayol yok sayılır ve pencerede uyarı çıkar.
 
@@ -50,7 +64,7 @@ F8'de dil otomatik algılanır ama **yalnız Türkçe ve İngilizce arasında** 
 ## Ayarlar
 
 - Dosya: `dikte/settings.json` (ilk çalıştırmada varsayılanlarla oluşur, **git'e girmez**, API anahtarı içerir). Örnek: `dikte/settings.example.json`.
-- Tepsi menüsü → **Ayarlar…** ya da durum penceresine sağ tık: kısayollar, ASR modeli (`small`/`medium`/`large-v3`), çeviri sağlayıcı (`api`/`local`), API URL/anahtar/model, yerel yedek.
+- Tepsi menüsü → **Ayarlar…** ya da durum penceresine sağ tık: kısayollar, diller, ASR modeli (`small`/`medium`/`large-v3`), çeviri sağlayıcı (`api`/`local`), API URL/anahtar/model, yerel yedek.
 - **Kısayol kutuları tuşu yakalar:** kutuya tıkla, tuşa bas (yazma). Kaydedince kısayollar yeniden başlatmadan değişir; aynı tuş iki moda atanırsa ayarlar uygulanmaz ve uyarı çıkar.
 - API anahtarı dosya yerine `DIKTE_API_KEY` ortam değişkeninden de verilebilir.
 - `settings.json` bozuksa uygulama çökmez; varsayılanlarla açılır ve bildirir.
@@ -103,7 +117,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (65 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (83 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 
@@ -117,6 +131,7 @@ Gerçek mikrofon, global kısayol ve tepsiyle elle denendi ve çalıştı:
 
 Henüz doğrulanmadı:
 
+- Ayarlar penceresindeki dil kutuları (GUI elle denenmedi; yalnız saf mantık testli).
 - Fare tekerleğiyle büyütme/küçültme (tepsi menüsündeki büyüt/küçült kodla denendi).
 - Durum penceresinin yapıştırma sırasında odağı **hiç** çalmadığı (otomatik ölçümde açılışta çaldığı görüldü ve geri verme eklendi; gerçek F8 kullanımında yeniden denenmeli).
 - GPU dolu iken (video üretimi) CPU'ya düşme ve 5 dk sonra GPU'ya dönüş.
