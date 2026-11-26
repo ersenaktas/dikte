@@ -1,0 +1,3 @@
+# Yalnizca NVIDIA ekran karti olanlar icin (~800 MB). Whisper'i GPU'da (CUDA) calistirir.
+nvidia-cublas-cu12
+nvidia-cudnn-cu12<10

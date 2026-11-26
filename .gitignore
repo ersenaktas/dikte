@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 dikte/dikte.log
 dikte/pencere.json
+.venv/

@@ -6,7 +6,8 @@ pystray>=0.19.5
 Pillow>=10.0.0
 requests>=2.32.0
 numpy>=1.26
-pytest>=8.0
+# faster-whisper 1.2.1, av 19 ile metadata_errors hatasi verir
 av>=11,<16
-nvidia-cublas-cu12
-nvidia-cudnn-cu12<10
+# cevrimdisi ceviri (NLLB) icin
+sentencepiece
+langdetect
