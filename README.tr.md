@@ -6,14 +6,41 @@ Tepside çalışan hafif dikte + çeviri aracı (Windows 11, Python 3.12). Kısa
 
 ## Kurulum
 
+### Kolay kurulum (Windows)
+
+1. Depoyu ZIP olarak indirin (**Code → Download ZIP**) ve klasöre çıkarın ya da `git clone` yapın.
+2. **`kur.bat`** dosyasına çift tıklayın.
+
+`kur.bat` kısa ve okunabilir bir betiktir; şunları yapar (tekrar çalıştırmak güvenlidir):
+
+- Uygun Python yoksa `winget` ile Python 3.12'yi kurar. Python'u kurmak zorunda kaldıysa pencereyi kapatıp `kur.bat`'ı bir kez daha çalıştırın.
+- `.venv` içinde ayrı bir sanal ortam oluşturur ve `requirements.txt` paketlerini kurar.
+- GPU paketlerini (`requirements-gpu.txt`, ~800 MB) **yalnız NVIDIA ekran kartı varsa** kurar; yoksa atlar.
+- Whisper modelini seçer: NVIDIA varsa `medium`, işlemcide `small` (medium işlemcide çok yavaştır) ve indirir. Mevcut `settings.json` asla ezilmez.
+- Çevrimdışı çeviri modelinin indirilip indirilmeyeceğini **sorar** (~650 MB, internet/API anahtarı olmadan çeviri). Model CC-BY-NC-4.0 lisanslıdır: ticari kullanım yok. Sonra Ayarlar'dan da indirebilirsiniz.
+- Masaüstüne **Dikte** kısayolu koyar. Uygulamayı buradan (ya da `dikte_baslat.cmd` ile) başlatın.
+
+Bilerek `.exe` sunulmaz: araç genel klavye kancası kullandığı için paketlenmiş bir çalıştırılabilir dosya antivirüslerce engellenir ve yaklaşık 1 GB olurdu.
+
+### Elle kurulum
+
 ```
 py -3 -m pip install -r requirements.txt
+py -3 -m pip install -r requirements-gpu.txt   # yalnız NVIDIA ekran kartıyla
+py -3 -m pip install -r requirements-dev.txt   # geliştirme: pytest ekler
 ```
 
-`requirements.txt` iki şeyi özellikle sabitler:
+Gereksinimler bazı şeyleri özellikle sabitler:
 
 - `av>=11,<16`: `faster-whisper` 1.2.1, `av` 19 ile `metadata_errors` hatası verir (ses çözülemez).
-- `nvidia-cublas-cu12`, `nvidia-cudnn-cu12<10`: Whisper'ın GPU'da (CUDA) çalışması için. Dikte bu paketlerin DLL klasörlerini kendiliğinden yükleme yoluna ekler; sistem CUDA kurulumu gerekmez. Kurulu değilse Whisper işlemciye (CPU) düşer ve yaklaşık 15 kat yavaşlar.
+- `sentencepiece`, `langdetect`: çevrimdışı çeviri için.
+- `requirements-gpu.txt` (`nvidia-cublas-cu12`, `nvidia-cudnn-cu12<10`): Whisper'ın GPU'da (CUDA) çalışması için. Dikte bu paketlerin DLL klasörlerini kendiliğinden yükleme yoluna ekler; sistem CUDA kurulumu gerekmez. Kurulu değilse Whisper işlemciye (CPU) düşer ve yaklaşık 15 kat yavaşlar.
+
+### Sorun giderme
+
+- **`winget` bulunamadı** (eski Windows 10): Python 3.12'yi <https://www.python.org/downloads/> adresinden kurun ("Add python.exe to PATH" kutusunu işaretleyin), sonra `kur.bat`'ı yeniden çalıştırın.
+- **SmartScreen ya da antivirüs `kur.bat` için uyarı verir:** imzasız, açık kaynak bir betiktir; ne çalıştırdığını görmek için Not Defteri ile açıp okuyabilirsiniz. "Ek bilgi → Yine de çalıştır" yalnız bundan rahatsanız seçin.
+- **`kur.bat` hatayla kapanır:** mesaj hangi adımın başarısız olduğunu söyler; internet bağlantınızı kontrol edip yeniden çalıştırın, kaldığı yerden devam eder.
 
 ## Çalıştırma
 
@@ -75,6 +102,14 @@ Ayarlar penceresinde: **Dikte dilleri** (virgülle ayrılmış kodlar, örn. `tr
 - **Kısayol kutuları tuşu yakalar:** kutuya tıkla, tuşa bas (yazma). Kaydedince kısayollar yeniden başlatmadan değişir; aynı tuş iki moda atanırsa ayarlar uygulanmaz ve uyarı çıkar.
 - API anahtarı dosya yerine `DIKTE_API_KEY` ortam değişkeninden de verilebilir.
 - `settings.json` bozuksa uygulama çökmez; varsayılanlarla açılır ve bildirir.
+
+## Çevrimdışı çeviri
+
+Çeviri sağlayıcıları bir zincirle dener: **API → yerel sunucu (Ollama / LM Studio) → çevrimdışı model**. Çevrimdışı model; internet, API anahtarı ya da ek sunucu gerektirmeyen küçük, yerleşik bir yedektir.
+
+- Model **NLLB-200-distilled-600M** (Meta), ~650 MB, **CC-BY-NC-4.0** lisanslı: ticari kullanım yok.
+- **Yalnız onayınızla indirilir:** `kur.bat` sorar, sonra Ayarlar'dan da indirebilirsiniz.
+- Kalitesi iyi bir API modelinden düşüktür; basit cümlelerde iyi, uzun ya da deyimsel metinlerde daha zayıf çalışır.
 
 ## Çeviri ve yerel yedek
 
@@ -141,7 +176,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (140 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (193 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 
@@ -155,6 +190,7 @@ Gerçek mikrofon, global kısayol ve tepsiyle elle denendi ve çalıştı:
 
 Henüz doğrulanmadı:
 
+- **`kur.bat` / kolay kurulum:** temiz bir Windows'ta denenmedi (winget ile Python kurulumu, `.venv`, GPU algılama, model indirmeleri, masaüstü kısayolu); `dikte/kurulum.py` mantığı sahte arayüzlerle birim testlidir, bat dosyası yalnızca okunarak gözden geçirildi.
 - F7 ile açık çeviri penceresine yeni seçim taşıma ve pencerenin gerçekten öne gelmesi (GUI'de denenmedi; yalnız kuyruk mantığı ve öne getirme çağrı sırası testli)
 - F7 ile seçili metni çeviri penceresinde açma (gerçek uygulamada seçili metinle, gerçek pano ve Ctrl+C ile; panonun geri yüklenmesi ve pencerenin otomatik çevirmesi elle denenmedi; yalnız sahte pano/klavye ile testli; Ayarlar'daki "Seçim çevirisi dilleri" kutuları da elle denenmedi)
 

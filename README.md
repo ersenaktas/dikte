@@ -12,14 +12,41 @@ A lightweight dictation + translation tool that lives in the system tray (Window
 
 ## Installation
 
+### Easy install (Windows)
+
+1. Download the repository as a ZIP (**Code → Download ZIP**) and extract it, or `git clone` it.
+2. Double-click **`kur.bat`**.
+
+`kur.bat` is a short, readable script that does the following (safe to run again):
+
+- Installs Python 3.12 with `winget` if no suitable Python is found. If it had to install Python, close the window and run `kur.bat` once more.
+- Creates a private virtual environment in `.venv` and installs the packages from `requirements.txt`.
+- Installs the GPU packages (`requirements-gpu.txt`, ~800 MB) **only if an NVIDIA GPU is detected**. Without one they are skipped.
+- Picks the Whisper model: `medium` with an NVIDIA GPU, `small` on the CPU (medium is too slow on a processor), and downloads it. An existing `settings.json` is never overwritten.
+- **Asks** whether to download the offline translation model (~650 MB, translates without internet or an API key). The model is licensed CC-BY-NC-4.0: no commercial use. You can also download it later in Settings.
+- Creates a **Dikte** shortcut on the desktop. Start the app from it (or from `dikte_baslat.cmd`).
+
+A `.exe` is deliberately not offered: the tool uses a global keyboard hook, which makes antivirus programs reject a packed executable, and it would be about 1 GB.
+
+### Manual install
+
 ```
 py -3 -m pip install -r requirements.txt
+py -3 -m pip install -r requirements-gpu.txt   # only with an NVIDIA GPU
+py -3 -m pip install -r requirements-dev.txt   # development: adds pytest
 ```
 
-`requirements.txt` pins two things on purpose:
+The requirements pin a few things on purpose:
 
 - `av>=11,<16`: `faster-whisper` 1.2.1 fails with a `metadata_errors` error on `av` 19 (audio cannot be decoded).
-- `nvidia-cublas-cu12`, `nvidia-cudnn-cu12<10`: needed to run Whisper on the GPU (CUDA). Dikte adds these packages' DLL folders to the load path by itself; no system-wide CUDA install is required. Without them Whisper falls back to the CPU and is roughly 15× slower.
+- `sentencepiece`, `langdetect`: used by offline translation.
+- `requirements-gpu.txt` (`nvidia-cublas-cu12`, `nvidia-cudnn-cu12<10`): needed to run Whisper on the GPU (CUDA). Dikte adds these packages' DLL folders to the load path by itself; no system-wide CUDA install is required. Without them Whisper falls back to the CPU and is roughly 15× slower.
+
+### Troubleshooting
+
+- **`winget` not found** (older Windows 10): install Python 3.12 from <https://www.python.org/downloads/> (tick "Add python.exe to PATH"), then run `kur.bat` again.
+- **SmartScreen or antivirus warns about `kur.bat`:** it is an unsigned, open-source script; open it in Notepad to read exactly what it runs. Choose "More info → Run anyway" only if you are comfortable with that.
+- **`kur.bat` closes with an error:** the message says which step failed; check your internet connection and run it again, it continues where it stopped.
 
 ## Running
 
@@ -100,6 +127,14 @@ Language packs are plain JSON files in `dikte/lang/` (`{"key": "text"}`, UTF-8).
 
 No code changes are needed: the new language appears in Settings automatically. Missing keys fall back to Turkish (the reference language), then to the key itself. Note that the tests require `tr.json` and `en.json` to have exactly the same keys and placeholders.
 
+## Offline translation
+
+Translation tries providers in a chain: **API → local server (Ollama / LM Studio) → offline model**. The offline model is a small built-in fallback that needs no internet, API key or extra server.
+
+- The model is **NLLB-200-distilled-600M** (Meta), ~650 MB, licensed **CC-BY-NC-4.0**: no commercial use.
+- It is **only downloaded with your consent**: `kur.bat` asks, and you can download it later in Settings.
+- Quality is lower than a good API model; it works well on simple sentences and less well on long or idiomatic text.
+
 ## Translation and local fallback
 
 Translation uses OpenAI-compatible `/v1/chat/completions`. API timeout is 20 s, local timeout 90 s (a local model can take long on the first request while it loads into memory). If the primary provider `api` fails (empty key, network error, rate limit) and `fallback_to_local` is on, the local provider is tried. Both errors are reported together.
@@ -166,7 +201,7 @@ Recordings are written incrementally under `dikte/kayitlar/` and deleted when pr
 py -3 -m pytest -q
 ```
 
-The tests run without hardware, microphone, network, hotkeys or tray, using fakes (140 tests). They include checks that `tr.json` and `en.json` have the same keys and placeholders, and a scan that no user-facing Turkish text is left hard-coded outside `t()`.
+The tests run without hardware, microphone, network, hotkeys or tray, using fakes (193 tests). They include checks that `tr.json` and `en.json` have the same keys and placeholders, and a scan that no user-facing Turkish text is left hard-coded outside `t()`.
 
 ## Manual verification status (2026-11-26)
 
@@ -182,6 +217,7 @@ These were done with the Turkish interface, before the interface language packs 
 
 Not verified yet:
 
+- **`kur.bat` / easy install:** not run on a clean Windows machine (winget Python install, `.venv`, GPU detection, model downloads, desktop shortcut); the logic in `dikte/kurulum.py` is unit-tested with fakes, the batch file was only reviewed by reading.
 - **Interface languages:** the English interface and the "Interface language" box in Settings have not been tried in the real GUI (tray menu, status window, Settings and Translate windows); only the string lookup, language resolution and settings logic are tested. Automatic detection from the real Windows locale has not been tried either.
 - F7 moving a new selection into an already open translation window and the window really coming to the front (not tried in the GUI; only the queue logic and the bring-to-front call order are tested).
 - F7 opening selected text in the translation window (with a real application, real clipboard and Ctrl+C; clipboard restore and automatic translation not tried by hand; only tested with a fake clipboard/keyboard; the "Selection translation languages" boxes in Settings were not tried by hand either).
