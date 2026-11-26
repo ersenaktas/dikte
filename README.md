@@ -42,7 +42,7 @@ Varsayılan kısayollar ve diller (ikisi de ayarlardan değişir):
 | F8  | Dikte: konuşulan metin olduğu gibi yapıştırılır (dil, `dictate_languages` arasından otomatik) |
 | F9  | Türkçe konuş → İngilizce yapıştırılır (`translate_modes.tr_to_en`) |
 | F10 | İngilizce konuş → Türkçe yapıştırılır (`translate_modes.en_to_tr`) |
-| F7  | **Seçili metin varsa yerinde çevirir**, yoksa metin çevirme penceresini açar (basılı tutulmaz, tek basış; pencere zaten açıksa yenisi açılmaz); ayarlardan değiştirilebilir (`hotkeys.translate_window`) |
+| F7  | Metin çevirme penceresini açar: **seçili metin varsa pencerede otomatik çevrilir (metne dokunulmaz)**, yoksa boş açılır (basılı tutulmaz, tek basış; pencere zaten açıksa yenisi açılmaz); ayarlardan değiştirilebilir (`hotkeys.translate_window`) |
 
 ### Diller
 
@@ -84,18 +84,19 @@ Denenen yapılandırmalar:
 - **Ollama (yerel yedek):** `local_base_url = http://127.0.0.1:11434/v1`, `local_model = qwen3-vl:8b`. Ollama sunucusu çalışıyor olmalı.
 - **LM Studio:** `http://127.0.0.1:1234/v1` (port kurulumunuza göre değişebilir).
 
-## Seçili metni yerinde çevirme (F7)
+## Seçili metni çevirme (F7)
 
-Bir uygulamada metni seçip F7'ye bas: seçim kopyalanır (Ctrl+C), çevrilir ve seçimin üstüne yapıştırılır (Ctrl+V). Seçim yoksa (Ctrl+C panoyu değiştirmezse, en çok ~0,5 sn beklenir) normal **Metin çevir** penceresi açılır.
+Bir uygulamada metni seçip F7'ye bas: seçim kopyalanır (Ctrl+C), panonun eski içeriği hemen geri yüklenir ve **Metin çevir** penceresi seçimle açılıp otomatik çevirir. Seçili metne dokunulmaz: hiçbir yere yapıştırılmaz, hiçbir şey silinmez. Çeviriyi pencerede okur, **Kopyala** ile alırsın. Seçim yoksa (Ctrl+C panoyu değiştirmezse, en çok ~0,5 sn beklenir) pencere boş açılır.
 
-- **İki dilli kural:** `selection_languages: ["tr", "en"]` ([A, B], Ayarlar'da "Seçim çevirisi dilleri"). Metin A dilindeyse B'ye, değilse A'ya çevrilir. Varsayılan: Türkçe seçim İngilizceye, başka her şey Türkçeye. İki dil farklı olmalı, `auto` seçilemez; geçersiz değer varsayılana düşer.
-- **Pano:** işlem öncesi panonun **metni** yedeklenir; yapıştırma başarılıysa kısa gecikmeyle geri yüklenir. Hata durumunda (çeviri başarısız, pencere değişti, yapıştırma başarısız) panoda çeviri ya da ham seçim kalır, geri yükleme yapılmaz ve pencerede mesaj çıkar. Yalnız metin yedeklenir: panoda görsel/dosya vardıysa seçim çevirisi sonrası geri gelmez.
-- Çeviri sağlayıcısı F9/F10 ile aynıdır (API, yedek yerel); arka planda koşar, kısayol dinleyicisini bloklamaz. Çeviri sürerken ikinci F7 yok sayılır.
-- **Sınırlar:** Ctrl+C'nin kopyalama olmadığı uygulamalar (terminaller: Ctrl+C kesme sinyali yollar, seçim çevirisi orada kullanılmamalı), kopyalamaya izin vermeyen alanlar ve salt-okunur alanlar (çeviri seçimin üstüne yazılamaz; metin panoda kalır). Seçim yoksa pencere açılması da bu uygulamalarda böyle olur.
+- **İki dilli kural:** `selection_languages: ["tr", "en"]` ([A, B], Ayarlar'da "Seçim çevirisi dilleri"). Pencerenin varsayılan hedefi **Otomatik (Türkçe ↔ İngilizce)**: metin A dilindeyse B'ye, değilse A'ya çevrilir. Varsayılan: Türkçe seçim İngilizceye, başka her şey Türkçeye. İki dil farklı olmalı, `auto` seçilemez; geçersiz değer varsayılana düşer. Listeden başka bir hedef dil seçilirse çeviri o dile sabitlenir.
+- **Pano:** işlem öncesi panonun **metni** yedeklenir ve yakalamadan hemen sonra geri yüklenir (seçim bulunsa da bulunmasa da). Yalnız metin yedeklenir: panoda görsel/dosya vardıysa geri gelmez.
+- Çeviri sağlayıcısı F9/F10 ile aynıdır (API, yedek yerel); pencerenin çeviri iş parçacığında koşar, kısayol dinleyicisini bloklamaz.
+- **Pencere zaten açıksa** F7 yeni pencere açmaz ve yeni seçimi kaynak kutusuna taşımaz (yok sayılır); metni elle yapıştır ya da pencereyi kapatıp yeniden bas.
+- **Sınırlar:** Ctrl+C'nin kopyalama olmadığı uygulamalar (terminaller: Ctrl+C kesme sinyali yollar, orada seçim çevirisi kullanılmamalı) ve kopyalamaya izin vermeyen alanlar; bunlarda pencere boş açılır.
 
 ## Metin çevirme penceresi
 
-Tepsi menüsü → **Metin çevir…**: üstteki kutuya metni yapıştır, **hedef dili** seç (varsayılan İngilizce; kaynak dili model kendisi algılar), **Çevir**'e bas (ya da Ctrl+Enter). Çeviri altta salt-okunur kutuda çıkar; **Kopyala** panoya alır. Aynı anda tek pencere açılır, normal bir pencere olduğu için odak alır.
+Tepsi menüsü → **Metin çevir…** (boş açılır) ya da F7 (seçimle): üstteki kutuya metni yapıştır, **hedef dili** seç, **Çevir**'e bas (ya da Ctrl+Enter). Listenin ilk seçeneği ve varsayılan **Otomatik (Türkçe ↔ İngilizce)** (etiket `selection_languages`'tan türer, iki dilli kural yukarıda); diğer seçenekler sabit hedef dildir (kaynak dili model kendisi algılar). Çeviri altta salt-okunur kutuda çıkar; **Kopyala** panoya alır. Aynı anda tek pencere açılır, normal bir pencere olduğu için odak alır.
 
 F9/F10 ile aynı sağlayıcı ve ayarlar kullanılır: önce `translate_provider` (API), başarısız olursa ve `fallback_to_local` açıksa yerel model. Çeviri arka planda çalışır (API 20 sn, yerel 90 sn zaman aşımı), sürerken düğme "Çevriliyor…" olur. Hata pencerenin içinde kırmızı yazıyla görünür. Ücretsiz API günlük limitine (bkz. yukarı) bu pencere de sayılır.
 
@@ -137,7 +138,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (117 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (119 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 
@@ -151,11 +152,11 @@ Gerçek mikrofon, global kısayol ve tepsiyle elle denendi ve çalıştı:
 
 Henüz doğrulanmadı:
 
-- F7 ile seçili metni yerinde çevirme (gerçek uygulamada seçili metinle, gerçek pano ve Ctrl+C/Ctrl+V ile denenmedi; yalnız sahte pano/klavye/çeviriyle testli; Ayarlar'daki "Seçim çevirisi dilleri" kutuları da elle denenmedi)
+- F7 ile seçili metni çeviri penceresinde açma (gerçek uygulamada seçili metinle, gerçek pano ve Ctrl+C ile; panonun geri yüklenmesi ve pencerenin otomatik çevirmesi elle denenmedi; yalnız sahte pano/klavye ile testli; Ayarlar'daki "Seçim çevirisi dilleri" kutuları da elle denenmedi)
 
 - F7 ile metin çevirme penceresini açan global kısayol (gerçek klavye/kanca ve Ayarlar'daki dördüncü kısayol kutusu elle denenmedi; yalnız yönlendirme mantığı testli).
 
-- Metin çevirme penceresi (GUI elle denenmedi; yalnız `run_translation` mantığı testli: pencere açılışı, Ctrl+Enter, thread'den sonuç aktarımı, Kopyala düğmesi, kapatırken devam eden çeviri).
+- Metin çevirme penceresi (GUI elle denenmedi; "Otomatik" varsayılan hedef ve seçimle otomatik çeviri dahil; yalnız `run_translation` ve yönlendirme mantığı testli: pencere açılışı, Ctrl+Enter, thread'den sonuç aktarımı, Kopyala düğmesi, kapatırken devam eden çeviri).
 
 - Ayarlar penceresindeki dil kutuları (GUI elle denenmedi; yalnız saf mantık testli; `auto` seçeneği ve gerçek Whisper'la kısıtsız algılama da denenmedi).
 - Fare tekerleğiyle büyütme/küçültme (tepsi menüsündeki büyüt/küçült kodla denendi).

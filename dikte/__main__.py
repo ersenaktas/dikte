@@ -34,23 +34,23 @@ def route_start(mode: str, ready, begin, open_window, notify, selection_fn=None,
                 spawn=_spawn) -> None:
     """Kısayol basışını yönlendirir: pencere modu kayıt hattına girmez, model yüklenmesini beklemez.
 
-    selection_fn verilmişse (translate_selection: durum döndürür) önce seçili metin yerinde
-    çevrilmeye çalışılır; kanca thread'i bloklanmasın diye worker thread'de koşar. Seçim yoksa
-    ("no_selection") pencere açılır. selection_fn yoksa doğrudan pencere açılır."""
+    selection_fn verilmişse (capture_and_restore_selection: seçili metin ya da None) seçim
+    kanca thread'i bloklanmasın diye worker thread'de yakalanır; open_window(seçim) çeviri
+    penceresini seçimle açar (seçim yoksa open_window(None): boş pencere). Metne dokunulmaz.
+    selection_fn yoksa doğrudan boş pencere açılır."""
     if mode == TRANSLATE_WINDOW:
         if selection_fn is None:
-            open_window()
+            open_window(None)
             return
 
         def work():
             try:
-                status = selection_fn()
+                selection = selection_fn()
             except Exception:
-                log.exception("Seçim çevirisi beklenmedik hatayla bitti")
-                notify("Seçim çevirisi başarısız")
+                log.exception("Seçim yakalanamadı")
+                notify("Seçim alınamadı")
                 return
-            if status == "no_selection":
-                open_window()
+            open_window(selection)
 
         spawn(work)
         return
@@ -145,7 +145,7 @@ def _run(settings_path: Path) -> int:
                       settings_fn=current,
                        on_toggle_window=arayuz.toggle, on_resize=arayuz.resize,
                        on_translate_window=lambda: open_translate_window(
-                           current, translate_with_fallback))
+                           current, translate_with_fallback, between_fn=translate_between))
     pipeline = Pipeline(
         settings_provider=current,
         recorder_factory=lambda: Recorder(current().output_dir, current().min_record_ms,
@@ -161,16 +161,12 @@ def _run(settings_path: Path) -> int:
         state_fn=set_state,
     )
 
-    def selection_fn() -> str:
-        a, b = current().selection_languages
-        return secim.translate_selection(
-            translate_fn=lambda text: translate_between(text, a, b, current()),
-            paste_fn=paste.paste_text, window_fn=paste.foreground_window, notify_fn=notify)
-
     def on_start(mode: str) -> None:
         route_start(mode, ready, pipeline.begin,
-                    lambda: open_translate_window(current, translate_with_fallback), notify,
-                    selection_fn=selection_fn)
+                    lambda text: open_translate_window(
+                        current, translate_with_fallback, initial_text=text,
+                        between_fn=translate_between),
+                    notify, selection_fn=secim.capture_and_restore_selection)
 
     def on_end(mode: str) -> None:
         route_end(mode, pipeline.end_async)

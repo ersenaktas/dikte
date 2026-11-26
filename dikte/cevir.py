@@ -3,25 +3,37 @@ from typing import Callable
 import logging
 import threading
 
-from dikte.ayarlar import choice_to_code, code_to_choice, language_choices
-from dikte.config import LANGUAGES
+from dikte.ayarlar import choice_to_code, language_choices
+from dikte.config import AUTO, LANGUAGES
 from dikte.translate import TranslateError
 
 log = logging.getLogger(__name__)
 
 _window_open = threading.Lock()  # aynı anda tek pencere
-DEFAULT_TARGET = "en"
 
 
-def run_translation(text: str, target: str, settings, translate_fn: Callable) -> tuple[bool, str]:
-    """(başarılı mı, çeviri ya da kısa hata metni). translate_fn(text, settings, target) çağrılır."""
+def auto_label(settings) -> str:
+    """Hedef listesinin ilk seçeneği: 'Otomatik (Türkçe ↔ İngilizce)' (selection_languages'tan)."""
+    a, b = settings.selection_languages
+    return f"Otomatik ({LANGUAGES.get(a, a)} ↔ {LANGUAGES.get(b, b)})"
+
+
+def run_translation(text: str, target: str, settings, translate_fn: Callable,
+                    between_fn: Callable | None = None) -> tuple[bool, str]:
+    """(başarılı mı, çeviri ya da kısa hata metni). target AUTO ise between_fn(text, a, b,
+    settings) ile iki dilli çeviri; aksi halde translate_fn(text, settings, target)."""
     text = (text or "").strip()
     if not text:
         return False, "Çevrilecek metin boş"
-    if target not in LANGUAGES:
+    if target == AUTO and between_fn is not None:
+        a, b = settings.selection_languages
+        call = lambda: between_fn(text, a, b, settings)  # noqa: E731
+    elif target in LANGUAGES:
+        call = lambda: translate_fn(text, settings, target)  # noqa: E731
+    else:
         return False, "Hedef dili seçin"
     try:
-        return True, translate_fn(text, settings, target)
+        return True, call()
     except TranslateError as exc:
         return False, str(exc)
     except Exception as exc:
@@ -29,13 +41,19 @@ def run_translation(text: str, target: str, settings, translate_fn: Callable) ->
         return False, f"Beklenmeyen hata: {exc}"
 
 
-def open_translate_window(settings_fn: Callable, translate_fn: Callable) -> None:
+def open_translate_window(settings_fn: Callable, translate_fn: Callable,
+                          initial_text: str | None = None,
+                          between_fn: Callable | None = None) -> None:
+    """initial_text verilirse kaynak kutusuna konur ve pencere açılır açılmaz çevrilir. Pencere
+    zaten açıksa yenisi açılmaz (yeni metin yok sayılır)."""
     if not _window_open.acquire(blocking=False):
         return
-    threading.Thread(target=_window, args=(settings_fn, translate_fn), daemon=True).start()
+    threading.Thread(target=_window, args=(settings_fn, translate_fn, initial_text, between_fn),
+                     daemon=True).start()
 
 
-def _window(settings_fn: Callable, translate_fn: Callable) -> None:
+def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | None,
+            between_fn: Callable | None) -> None:
     import tkinter as tk
     from tkinter import ttk
 
@@ -57,9 +75,10 @@ def _window(settings_fn: Callable, translate_fn: Callable) -> None:
         bar = ttk.Frame(frm)
         bar.grid(row=2, column=0, sticky="we")
         ttk.Label(bar, text="Hedef dil").pack(side="left")
-        target_var = tk.StringVar(master=root, value=code_to_choice(DEFAULT_TARGET))  # master şart
-        ttk.Combobox(bar, textvariable=target_var, state="readonly", width=18,
-                     values=language_choices()).pack(side="left", padx=6)
+        auto = auto_label(settings_fn())
+        target_var = tk.StringVar(master=root, value=auto)  # master şart; varsayılan: Otomatik
+        ttk.Combobox(bar, textvariable=target_var, state="readonly", width=28,
+                     values=[auto] + language_choices()).pack(side="left", padx=6)
         btn = ttk.Button(bar, text="Çevir")
         btn.pack(side="left")
 
@@ -96,13 +115,14 @@ def _window(settings_fn: Callable, translate_fn: Callable) -> None:
                 return "break"
             if str(btn["state"]) == "disabled":
                 return "break"
-            target = choice_to_code(target_var.get())
+            chosen = target_var.get()
+            target = AUTO if chosen == auto else choice_to_code(chosen)
             settings = settings_fn()
             err_var.set("")
             btn.configure(state="disabled", text="Çevriliyor…")
 
             def work():
-                result = run_translation(text, target, settings, translate_fn)
+                result = run_translation(text, target, settings, translate_fn, between_fn)
                 try:
                     root.after(0, lambda: finish(*result))
                 except Exception:  # pencere kapandı / mainloop bitti
@@ -134,6 +154,9 @@ def _window(settings_fn: Callable, translate_fn: Callable) -> None:
         src.bind("<Control-Return>", translate)
         root.protocol("WM_DELETE_WINDOW", on_close)
         src.focus_set()
+        if initial_text and initial_text.strip():
+            src.insert("1.0", initial_text)
+            root.after(0, translate)
         root.mainloop()
         closed.set()
     finally:
