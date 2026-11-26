@@ -2,6 +2,8 @@
 from pathlib import Path
 import argparse
 import logging
+import os
+import sys
 import threading
 
 from dikte.config import DEFAULT_SETTINGS_PATH, Settings, load_settings, save_settings
@@ -22,6 +24,11 @@ def validate_hotkeys(hk: dict) -> str | None:
 
 
 def _run(settings_path: Path) -> int:
+    # pythonw altında stdout/stderr None olur; model indirme ilerleme çubukları çökmesin.
+    if sys.stdout is None or sys.stderr is None:
+        devnull = open(os.devnull, "w", encoding="utf-8")
+        sys.stdout = sys.stdout or devnull
+        sys.stderr = sys.stderr or devnull
     # Donanım/arayüz modülleri yalnız gerçek çalıştırmada yüklenir.
     from dikte import asr, paste
     from dikte.ayarlar import open_settings_window
