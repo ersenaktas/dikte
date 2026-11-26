@@ -50,3 +50,11 @@ def test_tray_label_auto_source():
     s = Settings()
     s.translate_modes["tr_to_en"] = ["auto", "en"]
     assert mode_label("tr_to_en", s) == "Otomatik→İngilizce"
+
+
+def test_validate_selection_pair():
+    from dikte.ayarlar import validate_selection_pair as v
+    assert v("tr", "en") is None
+    assert v("tr", "tr") is not None
+    assert v("auto", "en") is not None
+    assert v("tr", "") is not None

@@ -77,6 +77,15 @@ def validate_pair(source: str, target: str, label: str) -> str | None:
     return None
 
 
+def validate_selection_pair(a: str, b: str) -> str | None:
+    """Seçim çevirisi çifti hata iletisi (auto yok, iki dil farklı); geçerliyse None."""
+    if a not in LANGUAGES or b not in LANGUAGES:
+        return "Seçim çevirisi: iki dil seçin"
+    if a == b:
+        return "Seçim çevirisi: iki dil aynı olamaz"
+    return None
+
+
 def open_settings_window(settings_path: Path, on_saved: Callable[[], None]) -> None:
     if not _window_open.acquire(blocking=False):
         return
@@ -139,6 +148,17 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
                          values=language_choices()).pack(side="left")
             add(f"{label} (konuşulan → çevrilecek)", box)
 
+        sel_a, sel_b = s.selection_languages
+        sel_a_var = tk.StringVar(root, value=code_to_choice(sel_a))
+        sel_b_var = tk.StringVar(root, value=code_to_choice(sel_b))
+        sel_box = ttk.Frame(frm)
+        ttk.Combobox(sel_box, textvariable=sel_a_var, state="readonly", width=16,
+                     values=language_choices()).pack(side="left")
+        ttk.Label(sel_box, text=" ⇄ ").pack(side="left")
+        ttk.Combobox(sel_box, textvariable=sel_b_var, state="readonly", width=16,
+                     values=language_choices()).pack(side="left")
+        add("Seçim çevirisi dilleri (Metin çevir tuşu)", sel_box)
+
         msg_var = tk.StringVar(root, value="")
         ttk.Label(frm, textvariable=msg_var, foreground="#c00").grid(
             row=row, column=0, columnspan=2, sticky="w")
@@ -181,7 +201,13 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
                     msg_var.set(err)
                     return
                 modes[mode] = pair
+            sel_pair = [choice_to_code(sel_a_var.get()), choice_to_code(sel_b_var.get())]
+            err = validate_selection_pair(*sel_pair)
+            if err:
+                msg_var.set(err)
+                return
             new = load_settings(settings_path)
+            new.selection_languages = sel_pair
             new.dictate_languages = dictate_langs
             new.translate_modes = modes
             new.hotkeys = {m: v.get().strip().lower() for m, v in hk_vars.items()}

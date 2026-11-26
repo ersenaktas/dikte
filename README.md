@@ -42,7 +42,7 @@ Varsayılan kısayollar ve diller (ikisi de ayarlardan değişir):
 | F8  | Dikte: konuşulan metin olduğu gibi yapıştırılır (dil, `dictate_languages` arasından otomatik) |
 | F9  | Türkçe konuş → İngilizce yapıştırılır (`translate_modes.tr_to_en`) |
 | F10 | İngilizce konuş → Türkçe yapıştırılır (`translate_modes.en_to_tr`) |
-| F7  | Metin çevirme penceresini açar (basılı tutulmaz, tek basış; zaten açıksa yenisi açılmaz); ayarlardan değiştirilebilir (`hotkeys.translate_window`) |
+| F7  | **Seçili metin varsa yerinde çevirir**, yoksa metin çevirme penceresini açar (basılı tutulmaz, tek basış; pencere zaten açıksa yenisi açılmaz); ayarlardan değiştirilebilir (`hotkeys.translate_window`) |
 
 ### Diller
 
@@ -83,6 +83,15 @@ Denenen yapılandırmalar:
 - **Groq (API):** `translate_base_url = https://api.groq.com/openai/v1`, `translate_model = qwen/qwen3.8-27b` (2026-11-26'da `/models` listesinden seçildi, kısa cümlelerde 0,3–0,5 sn). Ölçülen ücretsiz katman limiti: günde 1000 istek, dakikada 8000 token. F8 (dikte) API kullanmaz; yalnız F9/F10 her basışta 1 istek yapar.
 - **Ollama (yerel yedek):** `local_base_url = http://127.0.0.1:11434/v1`, `local_model = qwen3-vl:8b`. Ollama sunucusu çalışıyor olmalı.
 - **LM Studio:** `http://127.0.0.1:1234/v1` (port kurulumunuza göre değişebilir).
+
+## Seçili metni yerinde çevirme (F7)
+
+Bir uygulamada metni seçip F7'ye bas: seçim kopyalanır (Ctrl+C), çevrilir ve seçimin üstüne yapıştırılır (Ctrl+V). Seçim yoksa (Ctrl+C panoyu değiştirmezse, en çok ~0,5 sn beklenir) normal **Metin çevir** penceresi açılır.
+
+- **İki dilli kural:** `selection_languages: ["tr", "en"]` ([A, B], Ayarlar'da "Seçim çevirisi dilleri"). Metin A dilindeyse B'ye, değilse A'ya çevrilir. Varsayılan: Türkçe seçim İngilizceye, başka her şey Türkçeye. İki dil farklı olmalı, `auto` seçilemez; geçersiz değer varsayılana düşer.
+- **Pano:** işlem öncesi panonun **metni** yedeklenir; yapıştırma başarılıysa kısa gecikmeyle geri yüklenir. Hata durumunda (çeviri başarısız, pencere değişti, yapıştırma başarısız) panoda çeviri ya da ham seçim kalır, geri yükleme yapılmaz ve pencerede mesaj çıkar. Yalnız metin yedeklenir: panoda görsel/dosya vardıysa seçim çevirisi sonrası geri gelmez.
+- Çeviri sağlayıcısı F9/F10 ile aynıdır (API, yedek yerel); arka planda koşar, kısayol dinleyicisini bloklamaz. Çeviri sürerken ikinci F7 yok sayılır.
+- **Sınırlar:** Ctrl+C'nin kopyalama olmadığı uygulamalar (terminaller: Ctrl+C kesme sinyali yollar, seçim çevirisi orada kullanılmamalı), kopyalamaya izin vermeyen alanlar ve salt-okunur alanlar (çeviri seçimin üstüne yazılamaz; metin panoda kalır). Seçim yoksa pencere açılması da bu uygulamalarda böyle olur.
 
 ## Metin çevirme penceresi
 
@@ -128,7 +137,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (99 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (117 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 
@@ -141,6 +150,8 @@ Gerçek mikrofon, global kısayol ve tepsiyle elle denendi ve çalıştı:
 - Durum penceresi: sağ tık → Ayarlar.
 
 Henüz doğrulanmadı:
+
+- F7 ile seçili metni yerinde çevirme (gerçek uygulamada seçili metinle, gerçek pano ve Ctrl+C/Ctrl+V ile denenmedi; yalnız sahte pano/klavye/çeviriyle testli; Ayarlar'daki "Seçim çevirisi dilleri" kutuları da elle denenmedi)
 
 - F7 ile metin çevirme penceresini açan global kısayol (gerçek klavye/kanca ve Ayarlar'daki dördüncü kısayol kutusu elle denenmedi; yalnız yönlendirme mantığı testli).
 
