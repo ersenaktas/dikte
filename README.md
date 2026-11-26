@@ -62,8 +62,11 @@ A small, semi-transparent window at the bottom of the screen shows the state (lo
 - **Resize:** mouse wheel over it, or tray menu → **Enlarge / Shrink window** (60%–250%, 10% steps).
 - **Right-click:** opens the Settings window.
 - **Show/hide:** tray menu → **Show/hide window**. While hidden you will not see error messages; they are written to `dikte/dikte.log`.
+- **Dot mode:** after ~6 s idle with no message, the window shrinks to a small dot (navy circle with a yellow centre); it expands immediately when you record, while it works, or when a message arrives. **Double-click** the window, or use tray menu → **Dot mode (shrink when idle)** (shown with a check mark), to turn this on/off. The choice is stored in `dikte/pencere.json`.
+- **Long messages** are not cut off: the window grows (first taller, wrapping to two or three lines; if needed wider, up to 460 px) around its centre and stays on screen; text longer than three lines ends with "…". When the message expires the window returns to its normal size and position.
+- **Look:** the windows (status, Settings, Translate text) share a navy + yellow colour theme; the primary button (Save, Translate) is yellow.
 - Position and size are stored in `dikte/pencere.json` (not tracked by git).
-- The window must not take focus, so the paste target is not disturbed. If focus moves to it while opening or showing, it is handed back to the previous window.
+- The window must not take focus, so the paste target is not disturbed. If focus moves to it while opening or showing, it is handed back to the previous window (the previous window is now remembered before the window is even created, so this also works on first start).
 - If the recording's peak level is very low (silence), the audio is not transcribed and "microphone level too low" is shown (Whisper invents sentences on silence).
 
 ## Hotkeys
@@ -104,9 +107,25 @@ Presses shorter than 0.4 s are ignored (`min_record_ms`). A recording ends by it
 ## Settings
 
 - File: `dikte/settings.json` (created with defaults on first run, **not tracked by git**, contains the API key). Example: `dikte/settings.example.json`.
-- Tray menu → **Settings…** or right-click the status window: hotkeys, languages, ASR model (`small`/`medium`/`large-v3`), translation provider (`api`/`local`), API URL/key/model, local fallback, interface language.
+- Tray menu → **Settings…** or right-click the status window: hotkeys, languages, translation **Service**, offline model, ASR model (`small`/`medium`/`large-v3`), interface language. The window is grouped into sections; if it does not fit on the screen (it never takes more than ~85% of the screen height) it scrolls with the mouse wheel, and **Save** stays visible at the bottom.
 - **Hotkey boxes capture the key:** click the box and press the key (do not type). After saving, hotkeys change without a restart; if the same key is assigned to two modes the settings are not applied and a warning is shown.
 - The API key can also be given via the `DIKTE_API_KEY` environment variable instead of the file.
+
+### Translation service
+
+You do not need to know any base URL. Pick a **Service** from the list and the address and a default model are filled in automatically (they are not shown):
+
+| Service | What you need |
+|---------|---------------|
+| **Offline (no internet)** | Nothing but the offline model (download it once in the same window, see [Offline translation](#offline-translation)). |
+| **Groq (free key)** | An API key. **Where do I get a key?** opens the Groq key page; Groq gives free keys with usage limits. |
+| **OpenAI** | An API key (**Where do I get a key?** opens the OpenAI key page). |
+| **Ollama (on this computer)** / **LM Studio (on this computer)** | The program running on this computer. Dikte **detects it automatically** (when Settings opens and when you pick it; LM Studio also on port 1235), shows "Found: N models" and a **Model** list with a sensible default selected. If nothing is found it says so; start the program and press **Detect again**. |
+| **Custom (OpenAI-compatible)** | Any other `/v1/chat/completions` server: enter its address and model under **Advanced**. |
+
+- The **API key** box is shown only for services that need one (Groq, OpenAI, Custom). The key is **never deleted**: it is kept when you switch to another service and save, and leaving the box empty keeps the saved key. (A key coming from `DIKTE_API_KEY` is shown empty and is not written to the file.)
+- **Advanced** (closed by default): the address/model for Custom, "Fall back to local if the API fails" and the local fallback address/model (Ollama/LM Studio used when the API fails).
+- Existing `settings.json` files keep working: the matching service is selected when Settings opens. An address typed by hand that matches no service is shown as **Custom** with **Advanced** open and the values unchanged; reopening and saving does not reset a hand-picked model.
 - If `settings.json` is corrupt the app does not crash; it starts with defaults and says so.
 
 ## Interface languages
@@ -132,12 +151,12 @@ No code changes are needed: the new language appears in Settings automatically. 
 Translation tries providers in a chain: **API → local server (Ollama / LM Studio) → offline model**. The offline model is a small built-in fallback that needs no internet, API key or extra server.
 
 - The model is **NLLB-200-distilled-600M** (Meta), ~650 MB, licensed **CC-BY-NC-4.0**: no commercial use.
-- It is **only downloaded with your consent**: `kur.bat` asks, and you can download it later in Settings.
+- It is **only downloaded with your consent**: `kur.bat` asks, and you can download it later in Settings (**Download** asks for confirmation inside the window and shows progress). To use only the offline model, choose **Offline (no internet)** as the Service; otherwise "Use offline translation as a fallback" decides whether it is the last link of the chain.
 - Quality is lower than a good API model; it works well on simple sentences and less well on long or idiomatic text.
 
 ## Translation and local fallback
 
-Translation uses OpenAI-compatible `/v1/chat/completions`. API timeout is 20 s, local timeout 90 s (a local model can take long on the first request while it loads into memory). If the primary provider `api` fails (empty key, network error, rate limit) and `fallback_to_local` is on, the local provider is tried. Both errors are reported together.
+Translation uses OpenAI-compatible `/v1/chat/completions` (choose the service in Settings, see [Translation service](#translation-service)). API timeout is 20 s, local timeout 90 s (a local model can take long on the first request while it loads into memory). If the primary provider `api` fails (empty key, network error, rate limit) and `fallback_to_local` is on, the local provider is tried. Both errors are reported together.
 
 Tested configurations:
 
@@ -201,7 +220,7 @@ Recordings are written incrementally under `dikte/kayitlar/` and deleted when pr
 py -3 -m pytest -q
 ```
 
-The tests run without hardware, microphone, network, hotkeys or tray, using fakes (193 tests). They include checks that `tr.json` and `en.json` have the same keys and placeholders, and a scan that no user-facing Turkish text is left hard-coded outside `t()`.
+The tests run without hardware, microphone, network, hotkeys or tray, using fakes (267 tests). They include checks that `tr.json` and `en.json` have the same keys and placeholders, and a scan that no user-facing Turkish text is left hard-coded outside `t()`.
 
 ## Manual verification status (2026-11-26)
 
@@ -218,14 +237,16 @@ These were done with the Turkish interface, before the interface language packs 
 Not verified yet:
 
 - **`kur.bat` / easy install:** not run on a clean Windows machine (winget Python install, `.venv`, GPU detection, model downloads, desktop shortcut); the logic in `dikte/kurulum.py` is unit-tested with fakes, the batch file was only reviewed by reading.
-- **Interface languages:** the English interface and the "Interface language" box in Settings have not been tried in the real GUI (tray menu, status window, Settings and Translate windows); only the string lookup, language resolution and settings logic are tested. Automatic detection from the real Windows locale has not been tried either.
+- **Interface languages:** the English Settings and Translate windows and long status messages were rendered and checked in screenshots (2026-11-26); the tray menu in English, the "Interface language" box in use and automatic detection from the real Windows locale have not been tried.
+- **New Settings window (Service list, Advanced, offline section):** opened from a script with a temporary settings file and checked in screenshots in Turkish and English for Groq, Ollama, LM Studio, Offline and Custom, including scrolling on a short screen. Ollama detection was tried against a real running Ollama (read-only `GET /v1/models`, 4 models found). Not clicked by hand with a real mouse: choosing services from the list, **Where do I get a key?** (opening the browser), **Detect again**, **Save** in the real app, a real LM Studio.
+- **Tray "Dot mode" item** and its check mark: not tried in the real tray (the menu entries are tested; double-click on the window not tried with a real mouse).
 - F7 moving a new selection into an already open translation window and the window really coming to the front (not tried in the GUI; only the queue logic and the bring-to-front call order are tested).
 - F7 opening selected text in the translation window (with a real application, real clipboard and Ctrl+C; clipboard restore and automatic translation not tried by hand; only tested with a fake clipboard/keyboard; the "Selection translation languages" boxes in Settings were not tried by hand either).
 - The global F7 hotkey opening the translation window (real keyboard hook and the fourth hotkey box in Settings not tried by hand; only the routing logic is tested).
-- The Translate text window (not tried in the GUI, including the default target (Turkish) and automatic translation with a selection; only `run_translation` and the routing logic are tested: window opening, Ctrl+Enter, passing results from the thread, the Copy button, closing during a running translation).
+- The Translate text window (the new look was checked in screenshots with a fake translation; not used by hand, including the default target (Turkish) and automatic translation with a selection; only `run_translation` and the routing logic are tested: window opening, Ctrl+Enter, passing results from the thread, the Copy button, closing during a running translation).
 - The language boxes in Settings (not tried in the GUI; only the pure logic is tested; the `auto` option and unrestricted detection with real Whisper were not tried).
 - Resizing with the mouse wheel (enlarge/shrink from the tray menu was tried through code).
-- That the status window **never** steals focus while pasting (an automated measurement saw it steal focus on open and give-back was added; should be re-checked with real F8 use).
+- That the status window **never** steals focus while pasting. A script measurement (2026-11-26) on first open: before the fix the status window took the foreground and kept it; now it takes it for about 0.15 s and hands it back within 0.3 s. Should be re-checked with real F8 use.
 - Falling back to the CPU while the GPU is full (video generation) and returning to the GPU after 5 minutes.
 - That no black console window appears when starting without a console via `dikte_baslat.cmd`.
 - **RAM:** not measured. To be measured in Task Manager for `pythonw.exe` idle with the model loaded (spec target < 150 MB; may be exceeded once the model is loaded because of the CUDA libraries).

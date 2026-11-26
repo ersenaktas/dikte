@@ -56,8 +56,11 @@ Ekranın altında küçük, yarı saydam bir pencere durumu gösterir (yükleniy
 - **Büyütme/küçültme:** üstünde fare tekerleği ya da tepsi menüsü → **Pencereyi büyüt / küçült** (%60–%250, adım %10).
 - **Sağ tık:** Ayarlar penceresini açar.
 - **Gizle/göster:** tepsi menüsü → **Pencereyi göster/gizle**. Gizliyken hata mesajlarını göremezsin, `dikte/dikte.log`'a yazılır.
+- **Nokta modu:** boşta ve mesaj yokken ~6 sn sonra pencere küçük bir noktaya iner (lacivert daire, ortası sarı); kayıtta, işlem sürerken ya da mesaj gelince hemen genişler. Pencereye **çift tıklayarak** ya da tepsi menüsü → **Nokta modu (boşta küçül)** ile (işaretli/işaretsiz görünür) açıp kapatırsın. Tercih `dikte/pencere.json`'da saklanır.
+- **Uzun mesajlar kesilmez:** pencere merkezini koruyarak büyür (önce iki-üç satıra sarılıp yükselir, gerekirse 460 px'e kadar genişler) ve ekrana sığar; üç satırı aşan metin "…" ile biter. Mesaj süresi bitince pencere normal boyutuna ve yerine döner.
+- **Görünüm:** pencereler (durum, Ayarlar, Metin çevir) ortak lacivert + sarı renk temasını kullanır; birincil düğme (Kaydet, Çevir) sarıdır.
 - Konum ve boyut `dikte/pencere.json` içinde saklanır (git'e girmez).
-- Pencere odağı almamalıdır, yapıştırma hedefi bozulmaz. Açılırken ya da gösterilirken odak bize geçerse önceki pencereye geri verilir.
+- Pencere odağı almamalıdır, yapıştırma hedefi bozulmaz. Açılırken ya da gösterilirken odak bize geçerse önceki pencereye geri verilir (önceki pencere artık pencere oluşturulmadan önce alınır; ilk açılışta da çalışır).
 - Kaydın tepe seviyesi çok düşükse (sessizlik) ses yazıya çevrilmeden "mikrofon seviyesi çok düşük" denir (Whisper sessizlikte uydurma cümleler üretir).
 
 ## Kısayollar
@@ -98,9 +101,25 @@ Ayarlar penceresinde: **Dikte dilleri** (virgülle ayrılmış kodlar, örn. `tr
 ## Ayarlar
 
 - Dosya: `dikte/settings.json` (ilk çalıştırmada varsayılanlarla oluşur, **git'e girmez**, API anahtarı içerir). Örnek: `dikte/settings.example.json`.
-- Tepsi menüsü → **Ayarlar…** ya da durum penceresine sağ tık: kısayollar, diller, ASR modeli (`small`/`medium`/`large-v3`), çeviri sağlayıcı (`api`/`local`), API URL/anahtar/model, yerel yedek.
+- Tepsi menüsü → **Ayarlar…** ya da durum penceresine sağ tık: kısayollar, diller, çeviri **Servisi**, çevrimdışı model, ASR modeli (`small`/`medium`/`large-v3`), arayüz dili. Pencere bölümlere ayrılmıştır; ekrana sığmazsa (ekran yüksekliğinin ~%85'ini hiç aşmaz) fare tekerleğiyle kaydırılır, **Kaydet** altta hep görünür.
 - **Kısayol kutuları tuşu yakalar:** kutuya tıkla, tuşa bas (yazma). Kaydedince kısayollar yeniden başlatmadan değişir; aynı tuş iki moda atanırsa ayarlar uygulanmaz ve uyarı çıkar.
 - API anahtarı dosya yerine `DIKTE_API_KEY` ortam değişkeninden de verilebilir.
+
+### Çeviri servisi
+
+Base URL bilmeniz gerekmez. Listeden bir **Servis** seçin; adres ve varsayılan model kendiliğinden dolar (gösterilmez):
+
+| Servis | Ne gerekir |
+|--------|------------|
+| **Çevrimdışı (internetsiz)** | Yalnız çevrimdışı model (aynı pencerede bir kez indirilir, bkz. [Çevrimdışı çeviri](#çevrimdışı-çeviri)). |
+| **Groq (ücretsiz anahtar)** | API anahtarı. **Anahtar nereden alınır?** Groq'un anahtar sayfasını açar; Groq kullanım sınırlı ücretsiz anahtar verir. |
+| **OpenAI** | API anahtarı (**Anahtar nereden alınır?** OpenAI anahtar sayfasını açar). |
+| **Ollama (bu bilgisayarda)** / **LM Studio (bu bilgisayarda)** | Programın bu bilgisayarda açık olması. Dikte onu **kendiliğinden algılar** (Ayarlar açılırken ve servis seçilince; LM Studio 1235 portunda da), "Bulundu: N model" yazar ve makul bir varsayılanı seçili **Model** listesi gösterir. Bulamazsa söyler; programı açıp **Yeniden algıla**'ya basın. |
+| **Özel (OpenAI uyumlu)** | Başka bir `/v1/chat/completions` sunucusu: adresini ve modelini **Gelişmiş** bölümüne yazın. |
+
+- **API anahtarı** kutusu yalnız anahtar isteyen servislerde (Groq, OpenAI, Özel) görünür. Anahtar **hiçbir koşulda silinmez**: başka servise geçip kaydetseniz de saklanır, kutu boş bırakılırsa kayıtlı anahtar korunur. (`DIKTE_API_KEY`'den gelen anahtar boş görünür ve dosyaya yazılmaz.)
+- **Gelişmiş** (varsayılan kapalı): Özel servisin adresi/modeli, "API başarısızsa yerele düş" ve yerel yedeğin (API başarısız olunca kullanılan Ollama/LM Studio) adresi/modeli.
+- Eski `settings.json` dosyaları çalışmaya devam eder: Ayarlar açılınca uyan servis seçili gelir. Hiçbir servise uymayan elle yazılmış adres **Özel** olarak, **Gelişmiş** açık ve değerler değişmeden gösterilir; yeniden açıp kaydetmek elle seçilmiş modeli sıfırlamaz.
 - `settings.json` bozuksa uygulama çökmez; varsayılanlarla açılır ve bildirir.
 
 ## Çevrimdışı çeviri
@@ -108,12 +127,12 @@ Ayarlar penceresinde: **Dikte dilleri** (virgülle ayrılmış kodlar, örn. `tr
 Çeviri sağlayıcıları bir zincirle dener: **API → yerel sunucu (Ollama / LM Studio) → çevrimdışı model**. Çevrimdışı model; internet, API anahtarı ya da ek sunucu gerektirmeyen küçük, yerleşik bir yedektir.
 
 - Model **NLLB-200-distilled-600M** (Meta), ~650 MB, **CC-BY-NC-4.0** lisanslı: ticari kullanım yok.
-- **Yalnız onayınızla indirilir:** `kur.bat` sorar, sonra Ayarlar'dan da indirebilirsiniz.
+- **Yalnız onayınızla indirilir:** `kur.bat` sorar, sonra Ayarlar'dan da indirebilirsiniz (**İndir** pencere içinde onay ister ve ilerlemeyi gösterir). Yalnız çevrimdışı modeli kullanmak için Servis olarak **Çevrimdışı (internetsiz)** seçin; diğer servislerde "Çevrimdışı çeviriyi yedek olarak kullan" zincirin son halkası olup olmayacağını belirler.
 - Kalitesi iyi bir API modelinden düşüktür; basit cümlelerde iyi, uzun ya da deyimsel metinlerde daha zayıf çalışır.
 
 ## Çeviri ve yerel yedek
 
-Çeviri OpenAI uyumlu `/v1/chat/completions` ile yapılır. API zaman aşımı 20 sn, yerel istek 90 sn (yerel model ilk istekte belleğe yüklenirken uzun sürebilir). Birincil sağlayıcı `api` başarısız olursa (anahtar boş, ağ hatası, limit) ve `fallback_to_local` açıksa yerel sağlayıcı denenir. İki hata birlikte bildirilir.
+Çeviri OpenAI uyumlu `/v1/chat/completions` ile yapılır (servis Ayarlar'dan seçilir, bkz. [Çeviri servisi](#çeviri-servisi)). API zaman aşımı 20 sn, yerel istek 90 sn (yerel model ilk istekte belleğe yüklenirken uzun sürebilir). Birincil sağlayıcı `api` başarısız olursa (anahtar boş, ağ hatası, limit) ve `fallback_to_local` açıksa yerel sağlayıcı denenir. İki hata birlikte bildirilir.
 
 Denenen yapılandırmalar:
 
@@ -176,7 +195,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (193 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (267 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 
@@ -196,11 +215,13 @@ Henüz doğrulanmadı:
 
 - F7 ile metin çevirme penceresini açan global kısayol (gerçek klavye/kanca ve Ayarlar'daki dördüncü kısayol kutusu elle denenmedi; yalnız yönlendirme mantığı testli).
 
-- Metin çevirme penceresi (GUI elle denenmedi; varsayılan hedef (Türkçe) ve seçimle otomatik çeviri dahil; yalnız `run_translation` ve yönlendirme mantığı testli: pencere açılışı, Ctrl+Enter, thread'den sonuç aktarımı, Kopyala düğmesi, kapatırken devam eden çeviri).
+- Metin çevirme penceresi (yeni görünüm sahte çeviriyle ekran görüntüsünde kontrol edildi; elle kullanılmadı; varsayılan hedef (Türkçe) ve seçimle otomatik çeviri dahil; yalnız `run_translation` ve yönlendirme mantığı testli: pencere açılışı, Ctrl+Enter, thread'den sonuç aktarımı, Kopyala düğmesi, kapatırken devam eden çeviri).
 
+- **Yeni Ayarlar penceresi (Servis listesi, Gelişmiş, çevrimdışı bölümü):** betikle geçici ayar dosyasıyla açılıp Türkçe ve İngilizce, Groq, Ollama, LM Studio, Çevrimdışı ve Özel için ekran görüntüsünde kontrol edildi (kısa ekranda kaydırma dahil). Ollama algılaması gerçek, çalışan Ollama'yla denendi (salt-okunur `GET /v1/models`, 4 model bulundu). Gerçek fareyle elle tıklanmadı: listeden servis seçme, **Anahtar nereden alınır?** (tarayıcı açma), **Yeniden algıla**, gerçek uygulamada **Kaydet**, gerçek LM Studio.
+- Tepsideki **Nokta modu** öğesi ve işareti gerçek tepside denenmedi (menü öğeleri testli; pencereye çift tıklama gerçek fareyle denenmedi).
 - Ayarlar penceresindeki dil kutuları (GUI elle denenmedi; yalnız saf mantık testli; `auto` seçeneği ve gerçek Whisper'la kısıtsız algılama da denenmedi).
 - Fare tekerleğiyle büyütme/küçültme (tepsi menüsündeki büyüt/küçült kodla denendi).
-- Durum penceresinin yapıştırma sırasında odağı **hiç** çalmadığı (otomatik ölçümde açılışta çaldığı görüldü ve geri verme eklendi; gerçek F8 kullanımında yeniden denenmeli).
+- Durum penceresinin yapıştırma sırasında odağı **hiç** çalmadığı. İlk açılışta betikle ölçüldü (2026-11-26): düzeltmeden önce ön planı alıp bırakmıyordu; şimdi ~0,15 sn alıp 0,3 sn içinde geri veriyor. Gerçek F8 kullanımında yeniden denenmeli.
 - GPU dolu iken (video üretimi) CPU'ya düşme ve 5 dk sonra GPU'ya dönüş.
 - `dikte_baslat.cmd` ile konsolsuz başlatmada siyah konsol penceresinin görünmediği.
 - **RAM:** ölçülmedi. Görev Yöneticisi'nde `pythonw.exe` boşta ve model yüklüyken ölçülüp buraya yazılacak (spec hedefi < 150 MB; CUDA kütüphaneleri nedeniyle model yüklenince aşılabilir).
