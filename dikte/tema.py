@@ -85,7 +85,7 @@ def style_text_widget(widget, **extra) -> None:
 def apply_ttk(root) -> None:
     """ttk bileşenlerine koyu temayı uygular; pencere oluşturulduktan sonra bir kez çağır.
 
-    Stiller: TFrame, TLabel (+ `Title.TLabel`, `Muted.TLabel`, `Error.TLabel`),
+    Stiller: TFrame, TLabel (+ `Title.TLabel`, `Section.TLabel`, `Muted.TLabel`, `Error.TLabel`),
     TButton (sarı, varsayılan) ve `Secondary.TButton` (mavi), TEntry, TCombobox,
     TSpinbox, TCheckbutton, TRadiobutton, TProgressbar, TNotebook, TSeparator.
     Combobox açılır listesi için `option_add` de ayarlanır.
@@ -102,6 +102,7 @@ def apply_ttk(root) -> None:
     s.configure("TLabelframe.Label", background=BG, foreground=ACCENT)
     s.configure("TLabel", background=BG, foreground=TEXT)
     s.configure("Title.TLabel", font=(FONT_FAMILY, 14, "bold"), foreground=ACCENT)
+    s.configure("Section.TLabel", font=(FONT_FAMILY, 11, "bold"), foreground=ACCENT)
     s.configure("Muted.TLabel", foreground=TEXT_SOFT)
     s.configure("Error.TLabel", foreground=DANGER_TEXT)
     s.configure("TSeparator", background=CHIP_BORDER)
@@ -144,10 +145,12 @@ def apply_ttk(root) -> None:
 
     for name in ("TCheckbutton", "TRadiobutton"):
         s.configure(name, background=BG, foreground=TEXT, indicatorcolor=FIELD_BG,
-                    indicatorbackground=FIELD_BG, upperbordercolor=CHIP_BORDER,
-                    lowerbordercolor=CHIP_BORDER, focuscolor=BG)
+                    indicatorbackground=FIELD_BG, indicatorforeground=ON_ACCENT,
+                    upperbordercolor=CHIP_BORDER, lowerbordercolor=CHIP_BORDER, focuscolor=BG)
+        # clam işareti indicatorbackground/indicatorforeground ile çizer: seçiliyken sarı kutu
         s.map(name, background=[("active", BG)], foreground=[("disabled", DISABLED_FG)],
-              indicatorcolor=[("selected", ACCENT), ("pressed", ACCENT_PRESSED)])
+              indicatorcolor=[("selected", ACCENT), ("pressed", ACCENT_PRESSED)],
+              indicatorbackground=[("selected", ACCENT), ("pressed", ACCENT_PRESSED)])
 
     s.configure("TProgressbar", background=ACCENT, troughcolor=FIELD_BG,
                 bordercolor=CHIP_BORDER, lightcolor=ACCENT, darkcolor=ACCENT)
