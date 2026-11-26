@@ -4,12 +4,13 @@ import logging
 import queue
 import threading
 
-from dikte.ayarlar import choice_to_code, language_choices
+from dikte.ayarlar import choice_to_code, code_to_choice, language_choices
 from dikte.config import AUTO, LANGUAGES
 from dikte.translate import TranslateError
 
 log = logging.getLogger(__name__)
 
+DEFAULT_TARGET = "tr"  # pencere açılırken seçili hedef dil
 _window_open = threading.Lock()  # aynı anda tek pencere
 _inbox: "queue.Queue[str | None] | None" = None  # açık pencerenin kuyruğu; pencere yokken None
 _inbox_lock = threading.Lock()
@@ -121,7 +122,8 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
         bar.grid(row=2, column=0, sticky="we")
         ttk.Label(bar, text="Hedef dil").pack(side="left")
         auto = auto_label(settings_fn())
-        target_var = tk.StringVar(master=root, value=auto)  # master şart; varsayılan: Otomatik
+        # master şart. Varsayılan hedef Türkçe; "Otomatik" (iki dilli) listede seçenek olarak kalır.
+        target_var = tk.StringVar(master=root, value=code_to_choice(DEFAULT_TARGET))
         ttk.Combobox(bar, textvariable=target_var, state="readonly", width=28,
                      values=[auto] + language_choices()).pack(side="left", padx=6)
         btn = ttk.Button(bar, text="Çevir")

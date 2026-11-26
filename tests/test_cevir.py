@@ -113,3 +113,11 @@ def test_bring_to_front_call_order():
     cevir.bring_to_front(Root())
     assert calls == ["deiconify", ("-topmost", True), "lift", "focus_force",
                      ("after", 300), ("-topmost", False)]
+
+
+def test_default_target_is_turkish_and_valid_choice():
+    from dikte.ayarlar import choice_to_code, code_to_choice, language_choices
+    from dikte.cevir import DEFAULT_TARGET
+    assert DEFAULT_TARGET == "tr"
+    assert code_to_choice(DEFAULT_TARGET) in language_choices()
+    assert choice_to_code(code_to_choice(DEFAULT_TARGET)) == "tr"
