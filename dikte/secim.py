@@ -1,8 +1,7 @@
-"""Seçili metni yerinde çevirir: kopyala → çevir → seçimin üstüne yapıştır.
+"""Seçili metni yakalar: Ctrl+C gönder, panodan oku, orijinal panoyu geri yükle.
 
-Her dış bağımlılık (pano, tuş gönderme, uyku, saat, çeviri) enjekte edilir. Panonun önceki
-metni yedeklenir; yalnız yapıştırma başarılıysa geri yüklenir. Hata durumunda çeviri (ya da ham
-seçim) panoda kalır. Yalnız metin yedeklenir: panodaki görsel/dosya geri gelmez.
+Seçili metne dokunulmaz (yapıştırma/silme yok). Her dış bağımlılık (pano, tuş gönderme, uyku,
+saat) enjekte edilir. Yalnız metin yedeklenir: panodaki görsel/dosya geri gelmez.
 """
 import logging
 import threading
@@ -11,14 +10,7 @@ import uuid
 
 log = logging.getLogger(__name__)
 
-PASTED = "pasted"
-NO_SELECTION = "no_selection"
-TRANSLATE_FAILED = "translate_failed"
-FOCUS_CHANGED = "focus_changed"
-PASTE_FAILED = "paste_failed"
-BUSY = "busy"
-
-_busy = threading.Lock()  # aynı anda tek seçim çevirisi
+_busy = threading.Lock()  # pano işlemleri sırayla
 
 
 def _default_get() -> str:
@@ -63,46 +55,20 @@ def _restore(original: str | None, set_clip) -> None:
         log.exception("Eski pano içeriği geri yüklenemedi")
 
 
-def translate_selection(translate_fn, paste_fn, window_fn, notify_fn,
-                        get_clip=_default_get, set_clip=_default_set, send_fn=_default_send,
-                        sleep=time.sleep, clock=time.monotonic, restore_delay: float = 0.4,
-                        lock=_busy) -> str:
-    """Durum döndürür: pasted | no_selection | translate_failed | focus_changed | paste_failed
-    | busy. no_selection → çağıran çeviri penceresini açmalı. translate_fn(metin) -> çeviri,
-    paste_fn(metin, hedef_pencere) -> "pasted" | "focus_changed" | "failed". Ağ çağrısı yapar:
-    kanca thread'inde değil, worker thread'de çağrılmalı."""
-    if not lock.acquire(blocking=False):
-        return BUSY
-    try:
-        target = window_fn()
+def capture_and_restore_selection(get_clip=_default_get, set_clip=_default_set,
+                                  send_fn=_default_send, sleep=time.sleep,
+                                  clock=time.monotonic, lock=_busy) -> str | None:
+    """Seçili metni döndürür (seçim yoksa ya da yakalama başarısızsa None); orijinal pano her
+    durumda geri yüklenir. Eşzamanlı çağrılar sırayla çalışır (pano yarışı olmasın)."""
+    with lock:
         try:
             original = get_clip()
         except Exception:
             original = None
         try:
-            selection = capture_selection(get_clip, set_clip, send_fn, sleep, clock)
+            return capture_selection(get_clip, set_clip, send_fn, sleep, clock)
         except Exception:
             log.exception("Seçim yakalanamadı")
+            return None
+        finally:
             _restore(original, set_clip)
-            return NO_SELECTION
-        if selection is None:
-            _restore(original, set_clip)
-            return NO_SELECTION
-        try:
-            translated = translate_fn(selection)
-        except Exception as exc:
-            log.exception("Seçim çevirisi başarısız")
-            notify_fn(f"Çeviri başarısız, seçili metin panoda: {str(exc)[:120]}")
-            return TRANSLATE_FAILED
-        outcome = paste_fn(translated, target)
-        if outcome == "pasted":
-            sleep(restore_delay)  # hedef uygulama panoyu okumayı bitirsin
-            _restore(original, set_clip)
-            return PASTED
-        if outcome == "focus_changed":
-            notify_fn("Pencere değişti, çeviri panoda")
-            return FOCUS_CHANGED
-        notify_fn("Yapıştırılamadı, çeviri panoda")
-        return PASTE_FAILED
-    finally:
-        lock.release()

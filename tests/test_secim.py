@@ -65,72 +65,38 @@ def test_capture_blank_selection_counts_as_none():
     assert _capture(env) is None
 
 
-def _run(env, translate=lambda t: t.upper(), paste_result="pasted", lock=None):
-    calls = {"paste": [], "notify": []}
-
-    def paste_fn(text, target):
-        calls["paste"].append((text, target))
-        env.set(text)  # gerçek paste_text önce panoya yazar
-        return paste_result
-
-    status = secim.translate_selection(
-        translate, paste_fn, lambda: 42, calls["notify"].append,
-        env.get, env.set, env.send, env.sleep, env.clock,
-        lock=lock or threading.Lock())
-    return status, calls
+def _run(env, lock=None):
+    return secim.capture_and_restore_selection(
+        env.get, env.set, env.send, env.sleep, env.clock, lock=lock or threading.Lock())
 
 
-def test_pasted_restores_original_clipboard():
+def test_selection_returned_and_clipboard_restored():
     env = FakeEnv()
-    status, calls = _run(env)
-    assert status == "pasted"
-    assert calls["paste"] == [("MERHABA", 42)]
+    assert _run(env) == "merhaba"
     assert env.clip == "eski pano"
-    assert calls["notify"] == []
 
 
-def test_no_selection_restores_clipboard_and_pastes_nothing():
+def test_no_selection_returns_none_and_restores_clipboard():
     env = FakeEnv(selection=None)
-    status, calls = _run(env)
-    assert status == "no_selection"
-    assert calls["paste"] == []
+    assert _run(env) is None
     assert env.clip == "eski pano"
 
 
-def test_translate_failure_keeps_selection_on_clipboard():
+def test_nothing_is_pasted():
+    env = FakeEnv()
+    _run(env)
+    assert [k for k in env.log if k[0] == "send"] == [("send", "ctrl+c")]
+
+
+def test_clipboard_restored_when_capture_raises():
     env = FakeEnv()
 
-    def boom(t):
-        raise RuntimeError("ağ yok")
+    def boom(keys):
+        raise RuntimeError("klavye yok")
 
-    status, calls = _run(env, translate=boom)
-    assert status == "translate_failed"
-    assert env.clip == "merhaba"  # ham seçim panoda, eski pano geri yüklenmedi
-    assert calls["paste"] == [] and len(calls["notify"]) == 1
-
-
-def test_focus_changed_keeps_translation_on_clipboard():
-    env = FakeEnv()
-    status, calls = _run(env, paste_result="focus_changed")
-    assert status == "focus_changed"
-    assert env.clip == "MERHABA"
-    assert len(calls["notify"]) == 1
-
-
-def test_paste_failed_keeps_translation_on_clipboard():
-    env = FakeEnv()
-    status, calls = _run(env, paste_result="failed")
-    assert status == "paste_failed"
-    assert env.clip == "MERHABA"
-
-
-def test_busy_is_ignored():
-    env = FakeEnv()
-    lock = threading.Lock()
-    lock.acquire()
-    status, calls = _run(env, lock=lock)
-    assert status == "busy"
-    assert env.log == []  # panoya da dokunulmadı
+    assert secim.capture_and_restore_selection(
+        env.get, env.set, boom, env.sleep, env.clock, lock=threading.Lock()) is None
+    assert env.clip == "eski pano"
 
 
 def test_lock_released_after_run():
