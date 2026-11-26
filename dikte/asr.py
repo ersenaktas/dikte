@@ -6,7 +6,7 @@ import time
 
 log = logging.getLogger(__name__)
 
-DICTATE_LANGUAGES = ("tr", "en")  # F8'de otomatik algılama yalnız bu diller arasında seçer
+DICTATE_LANGUAGES = ("tr", "en")  # aday verilmezse F8 algılaması yalnız bu diller arasında seçer
 CPU_RETRY_S = 300  # GPU hatasından sonra bu kadar süre CPU kullan, sonra GPU'yu yeniden dene
 _models: dict[tuple[str, str], object] = {}
 _lock = threading.Lock()
@@ -52,10 +52,11 @@ def _detect_probs(model_obj, wav: Path) -> list[tuple[str, float]]:
     return model_obj.detect_language(audio, vad_filter=True)[2]
 
 
-def _pick_language(model_obj, wav: Path) -> str | None:
-    """Otomatik dil algılamayı DICTATE_LANGUAGES ile sınırlar (kısa konuşmada 'ru' gibi sapmalar olmasın)."""
+def _pick_language(model_obj, wav: Path, candidates=None) -> str | None:
+    """Otomatik dil algılamayı adaylarla sınırlar (kısa konuşmada 'ru' gibi sapmalar olmasın)."""
+    candidates = tuple(candidates) if candidates else DICTATE_LANGUAGES
     try:
-        probs = {lang: p for lang, p in _detect_probs(model_obj, wav) if lang in DICTATE_LANGUAGES}
+        probs = {lang: p for lang, p in _detect_probs(model_obj, wav) if lang in candidates}
     except Exception:
         log.warning("Dil algılama başarısız, Whisper'ın kendi tahmini kullanılacak", exc_info=True)
         return None
@@ -66,10 +67,10 @@ def _pick_language(model_obj, wav: Path) -> str | None:
     return chosen
 
 
-def _run(wav: Path, model: str, device: str, language: str | None) -> str:
+def _run(wav: Path, model: str, device: str, language: str | None, candidates=None) -> str:
     model_obj = _get_model(model, device)
     if language is None:
-        language = _pick_language(model_obj, wav)
+        language = _pick_language(model_obj, wav, candidates)
     segments, _info = model_obj.transcribe(
         str(wav), language=language, vad_filter=True)
     # Segmentler tembel üretilir; CUDA DLL hataları burada da çıkabilir.
@@ -87,19 +88,20 @@ def _cpu_pinned(key: tuple[str, str]) -> bool:
     return False
 
 
-def transcribe(wav: Path, model: str, device: str, language: str | None) -> str:
+def transcribe(wav: Path, model: str, device: str, language: str | None,
+               candidates=None) -> str:
     key = (model, device)
     if _cpu_pinned(key):
-        return _run(wav, model, "cpu", language)
+        return _run(wav, model, "cpu", language, candidates)
     try:
-        return _run(wav, model, device, language)
+        return _run(wav, model, device, language, candidates)
     except Exception as exc:
         if device == "cpu":
             raise
         log.warning("ASR %s üzerinde başarısız (%s), %d sn CPU'ya düşülüyor",
                     device, exc, CPU_RETRY_S)
         _force_cpu[key] = time.monotonic() + CPU_RETRY_S
-        return _run(wav, model, "cpu", language)
+        return _run(wav, model, "cpu", language, candidates)
 
 
 def preload(model: str, device: str) -> None:

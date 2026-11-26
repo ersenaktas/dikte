@@ -6,7 +6,7 @@ import logging
 import threading
 import time
 
-from dikte.config import Settings
+from dikte.config import Settings, normalize_dictate_languages, normalize_translate_modes
 
 log = logging.getLogger(__name__)
 
@@ -15,7 +15,21 @@ log = logging.getLogger(__name__)
 # (Whisper sessizlikte "İzlediğiniz için teşekkürler" gibi cümleler uydurur).
 SILENCE_PEAK = 0.02
 
-MODES = {"dictate": (None, None), "tr_to_en": ("tr", "en"), "en_to_tr": ("en", "tr")}
+MODES = ("dictate", "tr_to_en", "en_to_tr")
+
+
+def resolve_languages(settings: Settings, mode: str) -> tuple[str | None, str | None]:
+    """mod → (ASR giriş dili, çeviri hedef dili); dil ayarlardan okunur.
+
+    Dikte: ASR dili None ise Whisper `dictate_languages` adayları arasından seçer.
+    """
+    if mode == "dictate":
+        langs = normalize_dictate_languages(settings.dictate_languages)
+        if not settings.language_auto or len(langs) == 1:
+            return langs[0], None
+        return None, None
+    source, target = normalize_translate_modes(settings.translate_modes)[mode]
+    return source, target
 
 
 @dataclass
@@ -99,9 +113,7 @@ class Pipeline:
             return Result("empty")
         self._state_fn("processing")
         settings = self._settings_provider()
-        language, target_lang = MODES[mode]
-        if mode == "dictate" and not settings.language_auto:
-            language = "tr"
+        language, target_lang = resolve_languages(settings, mode)
         try:
             text = self._transcribe_fn(wav, language=language).strip()
         except Exception as exc:

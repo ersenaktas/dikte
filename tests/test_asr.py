@@ -105,3 +105,24 @@ def test_cpu_pin_expires_and_gpu_is_retried(monkeypatch, tmp_path):
     asr.transcribe(wav, model="medium", device="auto", language="tr")
     assert seen == ["cpu", "auto"]    # süre doldu: GPU yeniden denendi
     assert ("medium", "auto") not in asr._force_cpu
+
+
+def test_candidates_restrict_language_choice(monkeypatch, tmp_path):
+    fake = FakeModel()
+    monkeypatch.setattr(asr, "_get_model", lambda m, d: fake)
+    monkeypatch.setattr(asr, "_detect_probs",
+                        lambda m, w: [("en", 0.50), ("de", 0.30), ("tr", 0.20)])
+    wav = tmp_path / "a.wav"
+    wav.write_bytes(b"")
+    asr.transcribe(wav, model="medium", device="cpu", language=None, candidates=["de", "tr"])
+    assert fake.kwargs_seen["language"] == "de"
+
+
+def test_candidates_none_uses_default_tr_en(monkeypatch, tmp_path):
+    fake = FakeModel()
+    monkeypatch.setattr(asr, "_get_model", lambda m, d: fake)
+    monkeypatch.setattr(asr, "_detect_probs", lambda m, w: [("de", 0.60), ("tr", 0.20)])
+    wav = tmp_path / "a.wav"
+    wav.write_bytes(b"")
+    asr.transcribe(wav, model="medium", device="cpu", language=None)
+    assert fake.kwargs_seen["language"] == "tr"

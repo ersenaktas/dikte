@@ -91,6 +91,7 @@ def _run(settings_path: Path) -> int:
         tray.icon.stop()
 
     tray = build_icon(open_settings, quit_app, hotkeys_fn=lambda: current().hotkeys,
+                      settings_fn=current,
                        on_toggle_window=arayuz.toggle, on_resize=arayuz.resize)
     pipeline = Pipeline(
         settings_provider=current,
@@ -98,7 +99,8 @@ def _run(settings_path: Path) -> int:
                                           current().max_record_s,
                                           on_level=arayuz.set_level),
         transcribe_fn=lambda wav, language: asr.transcribe(
-            wav, current().asr_model, current().asr_device, language),
+            wav, current().asr_model, current().asr_device, language,
+            candidates=current().dictate_languages),
         translate_fn=lambda text, target_lang: translate_with_fallback(
             text, current(), target_lang),
         paste_fn=paste.paste_text,

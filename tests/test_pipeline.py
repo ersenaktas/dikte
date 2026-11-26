@@ -25,7 +25,7 @@ class FakeRec:
 
 
 def _make(tmp_path, wav=True, asr_text="Merhaba", asr_exc=None, translate_exc=None,
-          translate_out="Hello", paste_result="pasted", windows=(1, 1)):
+          translate_out="Hello", paste_result="pasted", windows=(1, 1), settings=None):
     wav_path = tmp_path / "a.wav"
     if wav:
         wav_path.write_bytes(b"")
@@ -46,7 +46,7 @@ def _make(tmp_path, wav=True, asr_text="Merhaba", asr_exc=None, translate_exc=No
         return translate_out
 
     p = Pipeline(
-        settings_provider=lambda: Settings(),
+        settings_provider=lambda: settings or Settings(),
         recorder_factory=lambda: rec,
         transcribe_fn=asr,
         translate_fn=tr,
@@ -175,3 +175,35 @@ def test_audible_peak_goes_to_asr(tmp_path):
     rec.peak = 0.3
     p.begin("dictate")
     assert p.end("dictate").status == "ok"
+
+
+def test_translate_languages_come_from_settings(tmp_path):
+    s = Settings(translate_modes={"tr_to_en": ["de", "en"], "en_to_tr": ["en", "tr"]})
+    p, calls, _ = _make(tmp_path, settings=s)
+    p.begin("tr_to_en")
+    p.end("tr_to_en")
+    assert calls["asr"]["language"] == "de"
+    assert calls["tr"]["target_lang"] == "en"
+
+
+def test_dictate_multiple_languages_means_auto(tmp_path):
+    p, calls, _ = _make(tmp_path, settings=Settings(dictate_languages=["tr", "de", "en"]))
+    p.begin("dictate")
+    p.end("dictate")
+    assert calls["asr"]["language"] is None
+
+
+def test_dictate_single_language_is_pinned(tmp_path):
+    p, calls, _ = _make(tmp_path, settings=Settings(dictate_languages=["de"]))
+    p.begin("dictate")
+    p.end("dictate")
+    assert calls["asr"]["language"] == "de"
+    assert "tr" not in calls
+
+
+def test_dictate_language_auto_off_uses_first_language(tmp_path):
+    p, calls, _ = _make(tmp_path, settings=Settings(language_auto=False,
+                                                    dictate_languages=["en", "tr"]))
+    p.begin("dictate")
+    p.end("dictate")
+    assert calls["asr"]["language"] == "en"
