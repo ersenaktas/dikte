@@ -3,6 +3,8 @@ from pathlib import Path
 import json
 import os
 
+from dikte.i18n import available_languages, t
+
 DEFAULT_HOTKEYS = {"dictate": "f8", "tr_to_en": "f9", "en_to_tr": "f10",
                    "translate_window": "f7"}
 DEFAULT_DICTATE_LANGUAGES = ["tr", "en"]
@@ -42,8 +44,21 @@ class Settings:
         default_factory=lambda: {m: list(p) for m, p in DEFAULT_TRANSLATE_MODES.items()})
     selection_languages: list[str] = field(
         default_factory=lambda: list(DEFAULT_SELECTION_LANGUAGES))
+    ui_language: str = AUTO  # "auto" (sistem dili) ya da dikte/lang/ içindeki bir kod
     output_dir: Path = Path("kayitlar")
     load_error: str | None = field(default=None, repr=False)
+
+
+def language_name(code: str) -> str:
+    """Dil kodunun arayüz dilindeki adı (lang.<kod>); "auto" → Otomatik/Auto."""
+    name = t(f"lang.{code}")
+    return name if name != f"lang.{code}" else LANGUAGES.get(code, code)
+
+
+def normalize_ui_language(value) -> str:
+    """Arayüz dili: "auto" ya da lang/ içindeki bir kod; aksi halde "auto"."""
+    code = value.strip().lower() if isinstance(value, str) else ""
+    return code if code == AUTO or code in available_languages() else AUTO
 
 
 def normalize_dictate_languages(value) -> list[str]:
@@ -93,13 +108,14 @@ def load_settings(path: Path | None = None) -> Settings:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            data, error = {}, f"settings.json okunamadı: {exc}"
+            data, error = {}, t("config.load_error", error=exc)
     hotkeys = {**DEFAULT_HOTKEYS, **data.pop("hotkeys", {})}
     known = {f for f in Settings.__dataclass_fields__ if f not in ("hotkeys", "load_error")}
     s = Settings(hotkeys=hotkeys, **{k: v for k, v in data.items() if k in known})
     s.dictate_languages = normalize_dictate_languages(s.dictate_languages)
     s.translate_modes = normalize_translate_modes(s.translate_modes)
     s.selection_languages = normalize_selection_languages(s.selection_languages)
+    s.ui_language = normalize_ui_language(s.ui_language)
     s.output_dir = Path(s.output_dir)
     if not s.output_dir.is_absolute():
         s.output_dir = path.parent / s.output_dir
