@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Callable
 import logging
 import threading
+import time
 
 from dikte.config import Settings
 
@@ -110,9 +111,12 @@ class Pipeline:
         if not text:
             self._notify_fn("Ses algılanamadı")
             return Result("empty")
+        log.info("Transkript (%d karakter): %r", len(text), text[:300])
         if target_lang:
+            started = time.monotonic()
             try:
                 text_out = self._translate_fn(text, target_lang=target_lang)
+                log.info("Çeviri %.1f sn", time.monotonic() - started)
             except Exception as exc:
                 log.warning("Çeviri başarısız: %s", exc)
                 self._copy_fn(text)

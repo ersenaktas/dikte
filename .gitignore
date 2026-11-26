@@ -2,3 +2,4 @@ dikte/settings.json
 **/kayitlar/
 __pycache__/
 .pytest_cache/
+dikte/dikte.log

@@ -40,6 +40,8 @@ def _run(settings_path: Path) -> int:
         devnull = open(os.devnull, "w", encoding="utf-8")
         sys.stdout = sys.stdout or devnull
         sys.stderr = sys.stderr or devnull
+    logging.basicConfig(filename=settings_path.parent / "dikte.log", encoding="utf-8",
+                        level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     # Donanım/arayüz modülleri yalnız gerçek çalıştırmada yüklenir.
     from dikte import asr, paste
     from dikte.arayuz import Arayuz
