@@ -97,3 +97,17 @@ def test_scale_saved_and_loaded(tmp_path):
     save_position(p, 10, 20, 1.6)
     assert load_scale(p) == 1.6
     assert load_position(p) == (10, 20)
+
+
+def test_styles_have_readable_text_colors():
+    from dikte import tema
+    from dikte.arayuz import _STYLE_FG, STYLES
+    for state, (color, _text) in STYLES.items():
+        assert tema.contrast_ratio(_STYLE_FG[state], color) >= 4.5, state
+
+
+def test_rounded_points_stay_inside_box():
+    from dikte.arayuz import rounded_points
+    pts = rounded_points(300, 48, 14)
+    assert all(0 <= x <= 299 for x in pts[0::2]) and all(0 <= y <= 47 for y in pts[1::2])
+    assert len(pts) % 2 == 0

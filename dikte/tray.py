@@ -1,16 +1,20 @@
-"""Tepsi simgesi: mavi (boşta), kırmızı (kayıt), sarı (model yükleniyor)."""
+"""Tepsi simgesi: lacivert + sarı nokta (boşta), kırmızı (kayıt), sarı (model yükleniyor)."""
 from typing import Callable
 import logging
 
 import pystray
 from PIL import Image, ImageDraw
 
+from dikte import tema
 from dikte.config import DEFAULT_HOTKEYS, Settings, language_name, normalize_translate_modes
 from dikte.i18n import t
 
 log = logging.getLogger(__name__)
 
-COLORS = {"idle": (40, 110, 220), "recording": (220, 40, 40), "loading": (230, 190, 30)}
+COLORS = {"idle": tema.hex_to_rgb(tema.BG_BOTTOM), "recording": tema.hex_to_rgb(tema.DANGER),
+          "loading": tema.hex_to_rgb(tema.ACCENT)}
+# durum → ortadaki nokta/halka rengi (yok = düz daire)
+_MARKS = {"idle": tema.hex_to_rgb(tema.ACCENT), "recording": (255, 255, 255)}
 
 
 def mode_label(mode: str, settings: Settings | None = None) -> str:
@@ -23,10 +27,20 @@ def mode_label(mode: str, settings: Settings | None = None) -> str:
     return "→".join(language_name(c) for c in pair)
 
 
-def _circle(color) -> Image.Image:
+def _circle(color, mark=None) -> Image.Image:
+    """64x64 daire; `mark` verilirse ortaya dolu nokta, boştayken ince sarı halka eklenir."""
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    ImageDraw.Draw(img).ellipse((6, 6, 58, 58), fill=color)
+    d = ImageDraw.Draw(img)
+    d.ellipse((4, 4, 60, 60), fill=color,
+              outline=tema.hex_to_rgb(tema.CHIP_BORDER) if mark == _MARKS['idle'] else None, width=3)
+    if mark is not None:
+        d.ellipse((20, 20, 44, 44), fill=mark)
     return img
+
+
+def _state_icon(state: str) -> Image.Image:
+    state = state if state in COLORS else "idle"
+    return _circle(COLORS[state], _MARKS.get(state))
 
 
 class TrayHandle:
@@ -34,7 +48,7 @@ class TrayHandle:
         self.icon = icon
 
     def set_state(self, state: str) -> None:
-        self.icon.icon = _circle(COLORS.get(state, COLORS["idle"]))
+        self.icon.icon = _state_icon(state)
 
     def notify(self, msg: str) -> None:
         try:
@@ -70,5 +84,5 @@ def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None]
         pystray.MenuItem(t("tray.settings"), lambda icon, item: on_open_settings()),
         pystray.MenuItem(t("tray.quit"), lambda icon, item: on_quit()),
     )
-    icon = pystray.Icon("dikte", _circle(COLORS["idle"]), "Dikte", menu)
+    icon = pystray.Icon("dikte", _state_icon("idle"), "Dikte", menu)
     return TrayHandle(icon)

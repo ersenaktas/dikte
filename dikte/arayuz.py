@@ -12,6 +12,7 @@ import threading
 import time
 
 from dikte.config import DEFAULT_HOTKEYS
+from dikte import tema
 from dikte.i18n import t
 
 log = logging.getLogger(__name__)
@@ -22,8 +23,13 @@ TICK_MS = 50
 WIDTH, HEIGHT = 300, 48  # ölçek 1.0'daki boyut
 SCALE_MIN, SCALE_MAX, SCALE_STEP = 0.6, 2.5, 0.1  # fare tekerleği ile büyütme/küçültme
 
-_STYLE_COLORS = {"loading": "#e6be1e", "idle": "#2c3e5c", "recording": "#c62828",
-                 "processing": "#6a4fb3"}
+_STYLE_COLORS = {"loading": tema.ACCENT, "idle": tema.BG_BOTTOM, "recording": tema.DANGER,
+                 "processing": tema.CHIP}
+# durum → yazı rengi (sarı zeminde koyu lacivert, diğerlerinde beyaz)
+_STYLE_FG = {"loading": tema.BG_TOP, "idle": tema.TEXT, "recording": tema.TEXT,
+             "processing": tema.TEXT}
+KEY_COLOR = "#010203"  # -transparentcolor anahtarı: yuvarlak köşelerin dışı saydam olur
+CORNER_RADIUS = 14  # ölçek 1.0'daki köşe yarıçapı
 
 
 class _Styles(Mapping):
@@ -41,7 +47,7 @@ class _Styles(Mapping):
 
 
 STYLES = _Styles()
-MESSAGE_COLOR = "#37474f"
+MESSAGE_COLOR = tema.CARD
 
 
 def format_elapsed(seconds: float) -> str:
@@ -55,6 +61,8 @@ class View:
     text: str
     show_level: bool
     level: float
+    fg: str = tema.TEXT
+    dot: bool = False  # boştayken sol başta küçük sarı nokta
 
 
 class ViewModel:
@@ -88,11 +96,19 @@ class ViewModel:
         if self.state == "recording":
             color, label = STYLES["recording"]
             text = f"{label} {format_elapsed(now - self._rec_started)}"
-            return View(color, text, True, self.level)
+            return View(color, text, True, self.level, _STYLE_FG["recording"])
         if self._message and now < self._message_until:
-            return View(MESSAGE_COLOR, self._message, False, 0.0)
+            return View(MESSAGE_COLOR, self._message, False, 0.0, tema.TEXT)
         color, text = STYLES[self.state]
-        return View(color, text, False, 0.0)
+        return View(color, text, False, 0.0, _STYLE_FG[self.state], self.state == "idle")
+
+
+def rounded_points(w: int, h: int, r: int, inset: int = 0) -> list[int]:
+    """Yuvarlatılmış dikdörtgenin köşe noktaları (`create_polygon(..., smooth=True)` için)."""
+    x0, y0, x1, y1 = inset, inset, w - 1 - inset, h - 1 - inset
+    r = max(0, min(r, (x1 - x0) // 2, (y1 - y0) // 2))
+    return [x0 + r, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y1 - r, x1, y1, x1 - r, y1,
+            x0 + r, y1, x0, y1, x0, y1 - r, x0, y0 + r, x0, y0]
 
 
 def clamp_position(x: int, y: int, screen_w: int, screen_h: int,
@@ -248,8 +264,10 @@ class Arayuz:
             x, y = clamp_position(*saved, sw, sh, w, h) if saved else (
                 (sw - w) // 2, sh - h - 90)
             root.geometry(f"{w}x{h}+{x}+{y}")
+            root.configure(bg=KEY_COLOR)
+            root.attributes("-transparentcolor", KEY_COLOR)
             canvas = tk.Canvas(root, width=w, height=h, highlightthickness=0, bd=0,
-                               cursor="fleur")
+                               bg=KEY_COLOR, cursor="fleur")
             canvas.pack(fill="both", expand=True)
             drag = {"dx": 0, "dy": 0}
 
@@ -338,13 +356,21 @@ class Arayuz:
         w, h = int(WIDTH * k), int(HEIGHT * k)
         pad, size = int(12 * k), max(7, int(10 * k))
         c.delete("all")
-        c.configure(bg=v.color)
+        r = max(4, int(CORNER_RADIUS * k))
+        c.create_polygon(rounded_points(w, h, r), smooth=True, fill=v.color,
+                         outline=tema.lerp_color(v.color, "#ffffff", 0.35))
         if v.show_level:
-            c.create_text(pad, int(14 * k), text=v.text, anchor="w", fill="white",
-                          font=("Segoe UI", size, "bold"))
+            c.create_text(pad, int(14 * k), text=v.text, anchor="w", fill=v.fg,
+                          font=(tema.FONT_FAMILY, size, "bold"))
             top, bottom = int(30 * k), int(40 * k)
-            c.create_rectangle(pad, top, w - pad, bottom, fill="#7f1d1d", outline="")
+            c.create_rectangle(pad, top, w - pad, bottom,
+                               fill=tema.lerp_color(v.color, "#000000", 0.45), outline="")
             c.create_rectangle(pad, top, pad + (w - 2 * pad) * v.level, bottom,
-                               fill="#ffffff", outline="")
+                               fill=tema.TEXT, outline="")
         else:
-            c.create_text(w // 2, h // 2, text=v.text, fill="white", font=("Segoe UI", size))
+            c.create_text(w // 2, h // 2, text=v.text, fill=v.fg,
+                          font=(tema.FONT_FAMILY, size))
+            if v.dot:
+                d = max(3, int(4 * k))
+                cx, cy = pad + d, h // 2
+                c.create_oval(cx - d, cy - d, cx + d, cy + d, fill=tema.ACCENT, outline="")
