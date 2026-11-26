@@ -1,3 +1,5 @@
+[English](README.md) | **Türkçe**
+
 # Dikte
 
 Tepside çalışan hafif dikte + çeviri aracı (Windows 11, Python 3.12). Kısayola basılı tut, konuş, bırak: metin imlecin olduğu pencereye yapıştırılır.
@@ -139,7 +141,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (123 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (139 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 
