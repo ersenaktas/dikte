@@ -5,7 +5,7 @@ import logging
 import os
 import threading
 
-from dikte.config import LANGUAGES, load_settings, save_settings
+from dikte.config import AUTO, AUTO_NAME, LANGUAGES, load_settings, save_settings
 
 log = logging.getLogger(__name__)
 
@@ -34,9 +34,10 @@ def _capture_key(event, var) -> str | None:
     return "break"  # tuş kutuya yazılmasın
 
 
-def language_choices() -> list[str]:
-    """Açılır liste değerleri: 'tr – Türkçe'."""
-    return [f"{code} – {name}" for code, name in LANGUAGES.items()]
+def language_choices(with_auto: bool = False) -> list[str]:
+    """Açılır liste değerleri: 'tr – Türkçe'; with_auto ile başa 'auto – Otomatik' (yalnız kaynak dil)."""
+    choices = [f"{code} – {name}" for code, name in LANGUAGES.items()]
+    return [f"{AUTO} – {AUTO_NAME}"] + choices if with_auto else choices
 
 
 def choice_to_code(choice: str) -> str:
@@ -45,26 +46,31 @@ def choice_to_code(choice: str) -> str:
 
 
 def code_to_choice(code: str) -> str:
+    if code == AUTO:
+        return f"{AUTO} – {AUTO_NAME}"
     return f"{code} – {LANGUAGES[code]}" if code in LANGUAGES else code
 
 
 def parse_language_list(text: str) -> list[str] | None:
-    """'tr, en' → ['tr','en']; boş ya da bilinmeyen kod varsa None."""
+    """'tr, en' → ['tr','en']; 'auto' tek başına → ['auto']; boş, bilinmeyen kod ya da
+    auto'nun diğer kodlarla karışımı → None."""
     codes = []
     for part in text.replace(";", ",").replace(" ", ",").split(","):
         code = part.strip().lower()
         if not code:
             continue
-        if code not in LANGUAGES:
+        if code != AUTO and code not in LANGUAGES:
             return None
         if code not in codes:
             codes.append(code)
+    if AUTO in codes and codes != [AUTO]:
+        return None
     return codes or None
 
 
 def validate_pair(source: str, target: str, label: str) -> str | None:
     """Çeviri çifti hata iletisi; geçerliyse None."""
-    if source not in LANGUAGES or target not in LANGUAGES:
+    if (source != AUTO and source not in LANGUAGES) or target not in LANGUAGES:
         return f"{label}: dil seçin"
     if source == target:
         return f"{label}: konuşulan ve çevrilecek dil aynı olamaz"
@@ -116,7 +122,7 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
             add(f"Kısayol: {label}", w)
 
         dl_var, w = entry(", ".join(s.dictate_languages))
-        add("Dikte dilleri (örn. tr,en)", w)
+        add("Dikte dilleri (örn. tr,en ya da auto)", w)
 
         pair_vars = {}
         for mode, label in (("tr_to_en", "F9 çeviri"), ("en_to_tr", "F10 çeviri")):
@@ -126,7 +132,7 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
             pair_vars[mode] = (sv, dv, label)
             box = ttk.Frame(frm)
             ttk.Combobox(box, textvariable=sv, state="readonly", width=16,
-                         values=language_choices()).pack(side="left")
+                         values=language_choices(with_auto=True)).pack(side="left")
             ttk.Label(box, text=" → ").pack(side="left")
             ttk.Combobox(box, textvariable=dv, state="readonly", width=16,
                          values=language_choices()).pack(side="left")
@@ -164,7 +170,7 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
         def save():
             dictate_langs = parse_language_list(dl_var.get())
             if dictate_langs is None:
-                msg_var.set("Dikte dilleri: geçerli kodlar girin (örn. tr,en)")
+                msg_var.set("Dikte dilleri: geçerli kodlar girin (örn. tr,en ya da yalnız auto)")
                 return
             modes = {}
             for mode, (sv, dv, label) in pair_vars.items():

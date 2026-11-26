@@ -6,7 +6,7 @@ import logging
 import threading
 import time
 
-from dikte.config import Settings, normalize_dictate_languages, normalize_translate_modes
+from dikte.config import AUTO, Settings, normalize_dictate_languages, normalize_translate_modes
 
 log = logging.getLogger(__name__)
 
@@ -22,9 +22,13 @@ def resolve_languages(settings: Settings, mode: str) -> tuple[str | None, str | 
     """mod → (ASR giriş dili, çeviri hedef dili); dil ayarlardan okunur.
 
     Dikte: ASR dili None ise Whisper `dictate_languages` adayları arasından seçer.
+    ASR dili "auto" (config.AUTO) ise kısıtsız: Whisper tüm dillerle algılar
+    (`transcribe_fn` bunu language=None + boş adaylara çevirir).
     """
     if mode == "dictate":
         langs = normalize_dictate_languages(settings.dictate_languages)
+        if langs == [AUTO]:
+            return AUTO, None
         if not settings.language_auto or len(langs) == 1:
             return langs[0], None
         return None, None

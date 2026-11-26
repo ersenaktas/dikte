@@ -207,3 +207,19 @@ def test_dictate_language_auto_off_uses_first_language(tmp_path):
     p.begin("dictate")
     p.end("dictate")
     assert calls["asr"]["language"] == "en"
+
+
+def test_dictate_auto_is_unrestricted_sentinel(tmp_path):
+    p, calls, _ = _make(tmp_path, settings=Settings(dictate_languages=["auto"]))
+    p.begin("dictate")
+    p.end("dictate")
+    assert calls["asr"]["language"] == "auto"
+
+
+def test_translate_auto_source_uses_sentinel(tmp_path):
+    p, calls, _ = _make(tmp_path, settings=Settings(
+        translate_modes={"tr_to_en": ["auto", "en"], "en_to_tr": ["en", "tr"]}))
+    p.begin("tr_to_en")
+    p.end("tr_to_en")
+    assert calls["asr"]["language"] == "auto"
+    assert calls["tr"]["target_lang"] == "en"

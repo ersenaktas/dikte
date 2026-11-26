@@ -5,7 +5,7 @@ import logging
 import pystray
 from PIL import Image, ImageDraw
 
-from dikte.config import DEFAULT_HOTKEYS, LANGUAGES, Settings, normalize_translate_modes
+from dikte.config import AUTO, AUTO_NAME, DEFAULT_HOTKEYS, LANGUAGES, Settings, normalize_translate_modes
 
 log = logging.getLogger(__name__)
 
@@ -17,7 +17,7 @@ def mode_label(mode: str, settings: Settings | None = None) -> str:
     if mode == "dictate":
         return "Dikte"
     pair = normalize_translate_modes(settings.translate_modes if settings else None)[mode]
-    return "→".join(LANGUAGES[c] for c in pair)
+    return "→".join(AUTO_NAME if c == AUTO else LANGUAGES[c] for c in pair)
 
 
 def _circle(color) -> Image.Image:

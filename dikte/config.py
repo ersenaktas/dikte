@@ -13,6 +13,10 @@ LANGUAGES = {
     "ar": "Arapça", "fa": "Farsça", "nl": "Felemenkçe", "ja": "Japonca",
     "zh": "Çince", "ko": "Korece", "az": "Azerbaycanca",
 }
+# "Otomatik": Whisper tüm dillerle kendisi algılar. Dikte dili ve çeviri kaynağı olabilir;
+# hedef dil olamaz. Bilerek LANGUAGES'a eklenmedi (hedef seçeneklerinde çıkmasın).
+AUTO = "auto"
+AUTO_NAME = "Otomatik"
 DEFAULT_SETTINGS_PATH = Path(__file__).resolve().parent / "settings.json"
 
 
@@ -39,28 +43,32 @@ class Settings:
 
 
 def normalize_dictate_languages(value) -> list[str]:
-    """Geçerli, tekrarsız dil kodları; geçersizse varsayılan."""
+    """Geçerli, tekrarsız dil kodları; ["auto"] tek başına geçerli. Geçersiz/karışıksa varsayılan."""
     if not isinstance(value, (list, tuple)):
         return list(DEFAULT_DICTATE_LANGUAGES)
+    codes = [c.strip().lower() for c in value if isinstance(c, str)]
+    if AUTO in codes:
+        return [AUTO] if codes == [AUTO] else list(DEFAULT_DICTATE_LANGUAGES)
     langs = []
-    for code in value:
-        if isinstance(code, str) and code.strip().lower() in LANGUAGES                 and code.strip().lower() not in langs:
-            langs.append(code.strip().lower())
+    for code in codes:
+        if code in LANGUAGES and code not in langs:
+            langs.append(code)
     return langs or list(DEFAULT_DICTATE_LANGUAGES)
 
 
 def normalize_translate_modes(value) -> dict[str, list[str]]:
-    """Eksik/geçersiz modlar varsayılana düşer; [kaynak, hedef] farklı ve desteklenen olmalı."""
+    """Eksik/geçersiz modlar varsayılana düşer; [kaynak, hedef]: kaynak desteklenen dil ya da
+    "auto", hedef desteklenen dil (asla auto); auto olmayan kaynak hedeften farklı olmalı."""
     value = value if isinstance(value, dict) else {}
     out = {}
     for mode, default in DEFAULT_TRANSLATE_MODES.items():
         pair = value.get(mode)
-        if (isinstance(pair, (list, tuple)) and len(pair) == 2
-                and all(isinstance(c, str) and c.strip().lower() in LANGUAGES for c in pair)
-                and pair[0].strip().lower() != pair[1].strip().lower()):
-            out[mode] = [pair[0].strip().lower(), pair[1].strip().lower()]
-        else:
-            out[mode] = list(default)
+        if isinstance(pair, (list, tuple)) and len(pair) == 2 and all(isinstance(c, str) for c in pair):
+            src, dst = pair[0].strip().lower(), pair[1].strip().lower()
+            if (src == AUTO or src in LANGUAGES) and dst in LANGUAGES and src != dst:
+                out[mode] = [src, dst]
+                continue
+        out[mode] = list(default)
     return out
 
 

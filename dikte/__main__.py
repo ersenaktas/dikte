@@ -6,7 +6,7 @@ import os
 import sys
 import threading
 
-from dikte.config import DEFAULT_SETTINGS_PATH, Settings, load_settings, save_settings
+from dikte.config import AUTO, DEFAULT_SETTINGS_PATH, Settings, load_settings, save_settings
 
 log = logging.getLogger("dikte")
 
@@ -32,6 +32,14 @@ def _both(*fns):
             except Exception:
                 log.exception("Güncelleme iletilemedi")
     return call
+
+
+def _transcribe(asr, wav, language, s: Settings) -> str:
+    """language "auto" → kısıtsız algılama (language=None, boş aday); None → dikte adayları."""
+    if language == AUTO:
+        return asr.transcribe(wav, s.asr_model, s.asr_device, None, candidates=())
+    return asr.transcribe(wav, s.asr_model, s.asr_device, language,
+                          candidates=s.dictate_languages)
 
 
 def _run(settings_path: Path) -> int:
@@ -98,9 +106,7 @@ def _run(settings_path: Path) -> int:
         recorder_factory=lambda: Recorder(current().output_dir, current().min_record_ms,
                                           current().max_record_s,
                                           on_level=arayuz.set_level),
-        transcribe_fn=lambda wav, language: asr.transcribe(
-            wav, current().asr_model, current().asr_device, language,
-            candidates=current().dictate_languages),
+        transcribe_fn=lambda wav, language: _transcribe(asr, wav, language, current()),
         translate_fn=lambda text, target_lang: translate_with_fallback(
             text, current(), target_lang),
         paste_fn=paste.paste_text,

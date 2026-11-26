@@ -126,3 +126,16 @@ def test_candidates_none_uses_default_tr_en(monkeypatch, tmp_path):
     wav.write_bytes(b"")
     asr.transcribe(wav, model="medium", device="cpu", language=None)
     assert fake.kwargs_seen["language"] == "tr"
+
+
+def test_empty_candidates_means_unrestricted(monkeypatch, tmp_path):
+    fake = FakeModel()
+    monkeypatch.setattr(asr, "_get_model", lambda m, d: fake)
+
+    def boom(*a, **k):
+        raise AssertionError("_pick_language çağrılmamalı")
+    monkeypatch.setattr(asr, "_pick_language", boom)
+    wav = tmp_path / "a.wav"
+    wav.write_bytes(b"")
+    asr.transcribe(wav, model="medium", device="cpu", language=None, candidates=())
+    assert fake.kwargs_seen["language"] is None

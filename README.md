@@ -54,6 +54,8 @@ Ayarlar penceresinde: **Dikte dilleri** (virgülle ayrılmış kodlar, örn. `tr
 
 - `dictate_languages`: F8'de Whisper'ın seçebileceği adaylar. Birden çok dil varsa algılama yalnız bunlar arasında yapılır (tüm diller aday olunca kısa konuşmada Rusça gibi yanlış dil seçilebiliyordu). Tek dil varsa dil sabitlenir, algılama yapılmaz. `language_auto` kapalıysa listedeki ilk dil sabit kullanılır.
 - `translate_modes`: `[konuşulan dil, çevrilecek dil]`. Mod adları (`tr_to_en`, `en_to_tr`) kısayol anahtarlarıdır ve dilden bağımsız olarak sabit kalır; F9 yalnız adı gereği "Türkçe→İngilizce" olmak zorunda değildir. Aynı dil iki yana seçilemez.
+- **Otomatik (`auto`):** `dictate_languages: ["auto"]` (kutuya `auto` yaz) ya da F9/F10 "konuşulan dil" listesinde ilk seçenek `auto – Otomatik`. Whisper tüm dillerle kendisi algılar (kısıtsız). `auto` diğer kodlarla karıştırılamaz; çeviri **hedef** dili otomatik olamaz (listede çıkmaz). Tepsi satırı "Otomatik→İngilizce (F9)" olur.
+- **Uyarı:** tam otomatik (kısıtsız) kısa ya da karışık konuşmada yanlış dil seçebilir (günlükte örnek: `ru`, olasılık 0,37). Bu yüzden varsayılan `tr,en` kalır; çoğu kullanımda aday listesi daha güvenilirdir.
 - Geçersiz ya da bilinmeyen kodlar sessizce varsayılana düşer. Tepsi menüsündeki satırlar (örn. "Türkçe→İngilizce (F9)") ayardaki dillerden türer.
 - Desteklenen diller (`config.LANGUAGES`): tr Türkçe, en İngilizce, de Almanca, fr Fransızca, es İspanyolca, it İtalyanca, pt Portekizce, ru Rusça, ar Arapça, fa Farsça, nl Felemenkçe, ja Japonca, zh Çince, ko Korece, az Azerbaycanca.
 
@@ -117,7 +119,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (83 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (89 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 
@@ -131,7 +133,7 @@ Gerçek mikrofon, global kısayol ve tepsiyle elle denendi ve çalıştı:
 
 Henüz doğrulanmadı:
 
-- Ayarlar penceresindeki dil kutuları (GUI elle denenmedi; yalnız saf mantık testli).
+- Ayarlar penceresindeki dil kutuları (GUI elle denenmedi; yalnız saf mantık testli; `auto` seçeneği ve gerçek Whisper'la kısıtsız algılama da denenmedi).
 - Fare tekerleğiyle büyütme/küçültme (tepsi menüsündeki büyüt/küçült kodla denendi).
 - Durum penceresinin yapıştırma sırasında odağı **hiç** çalmadığı (otomatik ölçümde açılışta çaldığı görüldü ve geri verme eklendi; gerçek F8 kullanımında yeniden denenmeli).
 - GPU dolu iken (video üretimi) CPU'ya düşme ve 5 dk sonra GPU'ya dönüş.

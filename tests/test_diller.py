@@ -33,3 +33,20 @@ def test_tray_labels_default_and_custom():
     s.translate_modes["tr_to_en"] = ["de", "fr"]
     assert mode_label("tr_to_en", s) == "Almanca→Fransızca"
     assert mode_label("tr_to_en") == "Türkçe→İngilizce"  # ayar verilmezse varsayılan
+
+
+def test_auto_in_settings_helpers():
+    assert parse_language_list("auto") == ["auto"]
+    assert parse_language_list("auto, tr") is None
+    assert validate_pair("auto", "en", "F9") is None
+    assert validate_pair("tr", "auto", "F9") is not None
+    assert language_choices(with_auto=True)[0] == "auto – Otomatik"
+    assert "auto – Otomatik" not in language_choices()  # hedef listede yok
+    assert choice_to_code("auto – Otomatik") == "auto"
+    assert code_to_choice("auto") == "auto – Otomatik"
+
+
+def test_tray_label_auto_source():
+    s = Settings()
+    s.translate_modes["tr_to_en"] = ["auto", "en"]
+    assert mode_label("tr_to_en", s) == "Otomatik→İngilizce"

@@ -69,7 +69,7 @@ def _pick_language(model_obj, wav: Path, candidates=None) -> str | None:
 
 def _run(wav: Path, model: str, device: str, language: str | None, candidates=None) -> str:
     model_obj = _get_model(model, device)
-    if language is None:
+    if language is None and (candidates is None or len(candidates) > 0):
         language = _pick_language(model_obj, wav, candidates)
     segments, _info = model_obj.transcribe(
         str(wav), language=language, vad_filter=True)
@@ -90,6 +90,7 @@ def _cpu_pinned(key: tuple[str, str]) -> bool:
 
 def transcribe(wav: Path, model: str, device: str, language: str | None,
                candidates=None) -> str:
+    """candidates: None → ("tr","en"); boş demet → kısıtsız (Whisper tüm dillerle algılar)."""
     key = (model, device)
     if _cpu_pinned(key):
         return _run(wav, model, "cpu", language, candidates)

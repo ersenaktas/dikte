@@ -109,3 +109,14 @@ def test_missing_mode_filled_with_default(tmp_path):
     s = load_settings(f)
     assert s.translate_modes["tr_to_en"] == ["tr", "de"]
     assert s.translate_modes["en_to_tr"] == ["en", "tr"]
+
+
+def test_auto_dictate_and_source_normalization():
+    from dikte.config import normalize_dictate_languages as nd, normalize_translate_modes as nm
+    assert nd(["auto"]) == ["auto"]
+    assert nd([" AUTO "]) == ["auto"]
+    assert nd(["auto", "tr"]) == ["tr", "en"]  # karışık geçersiz → varsayılan
+    modes = nm({"tr_to_en": ["auto", "en"], "en_to_tr": ["en", "auto"]})
+    assert modes["tr_to_en"] == ["auto", "en"]          # auto kaynak geçerli
+    assert modes["en_to_tr"] == ["en", "tr"]            # auto hedef geçersiz → varsayılan
+    assert nm({"tr_to_en": ["auto", "auto"]})["tr_to_en"] == ["tr", "en"]
