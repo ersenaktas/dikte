@@ -4,6 +4,7 @@ import logging
 import queue
 import threading
 
+from dikte import tema
 from dikte.ayarlar import choice_to_code, code_to_choice, language_choices
 from dikte.config import AUTO, LANGUAGES, language_name
 from dikte.i18n import t
@@ -107,18 +108,22 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
         root.title(t("translator.title"))
         root.geometry("900x380")
         root.minsize(640, 260)
+        tema.style_root(root)
+        tema.apply_ttk(root)
         closed = threading.Event()
         rerun = threading.Event()
         inbox = _inbox
-        frm = ttk.Frame(root, padding=12)
+        frm = ttk.Frame(root, padding=14)
         frm.pack(fill="both", expand=True)
         # Metin solda, çeviri sağda (yan yana); iki sütun eşit genişlikte büyür.
         frm.columnconfigure(0, weight=1, uniform="yan")
         frm.columnconfigure(1, weight=1, uniform="yan")
         frm.rowconfigure(1, weight=1)
 
-        ttk.Label(frm, text=t("translator.source")).grid(row=0, column=0, sticky="w")
+        ttk.Label(frm, text=t("translator.source"), style="Section.TLabel").grid(
+            row=0, column=0, sticky="w", pady=(0, 4))
         src = tk.Text(frm, height=8, width=30, wrap="word", undo=True)
+        tema.style_text_widget(src, padx=8, pady=6)
         src.grid(row=1, column=0, sticky="nsew", padx=(0, 6), pady=(0, 8))
 
         bar = ttk.Frame(frm)
@@ -133,13 +138,15 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
         btn.pack(side="left")
 
         err_var = tk.StringVar(master=root, value="")
-        ttk.Label(frm, textvariable=err_var, foreground="#c00", wraplength=820).grid(
+        ttk.Label(frm, textvariable=err_var, style="Error.TLabel", wraplength=820).grid(
             row=3, column=0, columnspan=2, sticky="w", pady=4)
 
-        ttk.Label(frm, text=t("translator.result")).grid(row=0, column=1, sticky="w", padx=(6, 0))
+        ttk.Label(frm, text=t("translator.result"), style="Section.TLabel").grid(
+            row=0, column=1, sticky="w", padx=(6, 0), pady=(0, 4))
         out = tk.Text(frm, height=8, width=30, wrap="word", state="disabled")
+        tema.style_text_widget(out, padx=8, pady=6)
         out.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=(0, 8))
-        copy_btn = ttk.Button(frm, text=t("translator.copy"))
+        copy_btn = ttk.Button(frm, text=t("translator.copy"), style="Secondary.TButton")
         copy_btn.grid(row=2, column=1, sticky="e")
 
         def set_out(text: str) -> None:
