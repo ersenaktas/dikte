@@ -7,6 +7,9 @@ SYSTEM_PROMPT = (
 )
 
 
+LOCAL_TIMEOUT = 90.0
+
+
 class TranslateError(Exception):
     pass
 
@@ -39,7 +42,9 @@ def translate(text: str, provider: str, base_url: str, api_key: str, model: str,
 
 
 def _translate_local(text: str, settings, target_lang: str) -> str:
-    return translate(text, "local", settings.local_base_url, "", settings.local_model, target_lang)
+    # Yerel model ilk istekte belleğe yüklenirken 20 sn'yi aşabilir.
+    return translate(text, "local", settings.local_base_url, "", settings.local_model,
+                     target_lang, timeout=LOCAL_TIMEOUT)
 
 
 def translate_with_fallback(text: str, settings, target_lang: str) -> str:
@@ -54,5 +59,5 @@ def translate_with_fallback(text: str, settings, target_lang: str) -> str:
         raise first
     try:
         return _translate_local(text, settings, target_lang)
-    except TranslateError:
-        raise first
+    except TranslateError as second:
+        raise TranslateError(f"{first}; yerel yedek: {second}") from first
