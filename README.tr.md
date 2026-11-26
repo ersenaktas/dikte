@@ -168,3 +168,7 @@ Henüz doğrulanmadı:
 - GPU dolu iken (video üretimi) CPU'ya düşme ve 5 dk sonra GPU'ya dönüş.
 - `dikte_baslat.cmd` ile konsolsuz başlatmada siyah konsol penceresinin görünmediği.
 - **RAM:** ölçülmedi. Görev Yöneticisi'nde `pythonw.exe` boşta ve model yüklüyken ölçülüp buraya yazılacak (spec hedefi < 150 MB; CUDA kütüphaneleri nedeniyle model yüklenince aşılabilir).
+
+## Lisans
+
+[MIT](LICENSE)

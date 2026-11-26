@@ -2,6 +2,8 @@
 
 # Dikte
 
+*Dikte* is Turkish for "dictation".
+
 A lightweight dictation + translation tool that lives in the system tray (Windows 11, Python 3.12). Hold a hotkey, speak, release: the text is pasted into the window where your cursor is.
 
 - Speech recognition runs locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (GPU if available, CPU otherwise).
@@ -191,3 +193,7 @@ Not verified yet:
 - Falling back to the CPU while the GPU is full (video generation) and returning to the GPU after 5 minutes.
 - That no black console window appears when starting without a console via `dikte_baslat.cmd`.
 - **RAM:** not measured. To be measured in Task Manager for `pythonw.exe` idle with the model loaded (spec target < 150 MB; may be exceeded once the model is loaded because of the CUDA libraries).
+
+## License
+
+[MIT](LICENSE)
