@@ -42,6 +42,7 @@ Varsayılan kısayollar ve diller (ikisi de ayarlardan değişir):
 | F8  | Dikte: konuşulan metin olduğu gibi yapıştırılır (dil, `dictate_languages` arasından otomatik) |
 | F9  | Türkçe konuş → İngilizce yapıştırılır (`translate_modes.tr_to_en`) |
 | F10 | İngilizce konuş → Türkçe yapıştırılır (`translate_modes.en_to_tr`) |
+| F7  | Metin çevirme penceresini açar (basılı tutulmaz, tek basış; zaten açıksa yenisi açılmaz); ayarlardan değiştirilebilir (`hotkeys.translate_window`) |
 
 ### Diller
 
@@ -62,6 +63,8 @@ Ayarlar penceresinde: **Dikte dilleri** (virgülle ayrılmış kodlar, örn. `tr
 0,4 saniyeden kısa basışlar yok sayılır (`min_record_ms`). Kayıt `max_record_s` (varsayılan 600 sn) sonunda kendiliğinden biter. Model yüklenirken basılan kısayol yok sayılır ve pencerede uyarı çıkar.
 
 **Tuş seçerken:** bazı dizüstülerde F1–F7 donanım işlevlerine (ses, parlaklık…) bağlıdır ve Windows'a hiç tuş olayı göndermez, bu yüzden kısayol olarak kullanılamaz. F11 çoğu programda tam ekran yapar. F8–F10 sessiz ve sorunsuz çalıştı.
+
+**Uyarı (F7):** bazı dizüstü klavyelerde F1–F7 donanım işlevlerine bağlıdır ve Windows'a tuş olayı göndermez; F7 çalışmazsa Ayarlar'dan "Kısayol: Metin çevir" kutusuna başka bir tuş (örn. F12) atayın.
 
 ## Ayarlar
 
@@ -125,7 +128,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (94 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (99 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 
@@ -138,6 +141,8 @@ Gerçek mikrofon, global kısayol ve tepsiyle elle denendi ve çalıştı:
 - Durum penceresi: sağ tık → Ayarlar.
 
 Henüz doğrulanmadı:
+
+- F7 ile metin çevirme penceresini açan global kısayol (gerçek klavye/kanca ve Ayarlar'daki dördüncü kısayol kutusu elle denenmedi; yalnız yönlendirme mantığı testli).
 
 - Metin çevirme penceresi (GUI elle denenmedi; yalnız `run_translation` mantığı testli: pencere açılışı, Ctrl+Enter, thread'den sonuç aktarımı, Kopyala düğmesi, kapatırken devam eden çeviri).
 

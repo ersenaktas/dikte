@@ -16,6 +16,8 @@ def mode_label(mode: str, settings: Settings | None = None) -> str:
     """Menü satırı adı: dikte sabit, çeviri modları ayardaki dillerden türer."""
     if mode == "dictate":
         return "Dikte"
+    if mode == "translate_window":
+        return "Metin çevir"
     pair = normalize_translate_modes(settings.translate_modes if settings else None)[mode]
     return "→".join(AUTO_NAME if c == AUTO else LANGUAGES[c] for c in pair)
 
@@ -55,7 +57,7 @@ def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None]
             None, enabled=False)
 
     menu = pystray.Menu(
-        info("dictate"), info("tr_to_en"), info("en_to_tr"),
+        info("dictate"), info("tr_to_en"), info("en_to_tr"), info("translate_window"),
         pystray.Menu.SEPARATOR,
         *([pystray.MenuItem("Pencereyi göster/gizle", lambda icon, item: on_toggle_window())]
           if on_toggle_window else []),

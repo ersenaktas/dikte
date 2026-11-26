@@ -115,7 +115,8 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
 
         hk_vars = {}
         for mode, label in (("dictate", "Dikte"), ("tr_to_en", "Türkçe → İngilizce"),
-                            ("en_to_tr", "İngilizce → Türkçe")):
+                            ("en_to_tr", "İngilizce → Türkçe"),
+                            ("translate_window", "Metin çevir")):
             var, w = entry(s.hotkeys.get(mode, ""))
             hk_vars[mode] = var
             w.bind("<KeyPress>", lambda e, v=var: _capture_key(e, v))  # kutuya tıkla, tuşa bas
