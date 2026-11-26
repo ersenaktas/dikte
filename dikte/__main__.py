@@ -24,6 +24,7 @@ def validate_hotkeys(hk: dict) -> str | None:
 def _run(settings_path: Path) -> int:
     # Donanım/arayüz modülleri yalnız gerçek çalıştırmada yüklenir.
     from dikte import asr, paste
+    from dikte.ayarlar import open_settings_window
     from dikte.hotkeys import HotkeyListener
     from dikte.pipeline import Pipeline
     from dikte.recorder import Recorder
@@ -39,8 +40,22 @@ def _run(settings_path: Path) -> int:
 
     ready = threading.Event()
 
+    def on_saved():
+        new = load_settings(settings_path)
+        if new.load_error:
+            tray.notify(new.load_error)
+            return
+        err = validate_hotkeys(new.hotkeys)
+        if err:
+            tray.notify(f"Ayarlar uygulanmadı: {err}")
+            return
+        box["s"] = new
+        listener.update_hotkeys(new.hotkeys)
+        tray.icon.update_menu()
+        tray.notify("Ayarlar uygulandı")
+
     def open_settings():
-        tray.notify("Ayarlar penceresi yakında")
+        open_settings_window(settings_path, on_saved)
 
     def quit_app():
         listener.stop()
