@@ -54,3 +54,27 @@ def test_cuda_failure_during_transcribe_retries_on_cpu(monkeypatch, tmp_path):
     assert text == "merhaba dünya"
     assert seen == ["auto", "cpu"]
     assert ("medium", "auto") in asr._force_cpu  # sonraki çağrılar doğrudan CPU
+
+
+def test_cpu_pin_expires_and_gpu_is_retried(monkeypatch, tmp_path):
+    gpu, cpu = FakeModel(), FakeModel()
+    seen = []
+
+    def get(model, device):
+        seen.append(device)
+        return gpu if device == "auto" else cpu
+
+    monkeypatch.setattr(asr, "_get_model", get)
+    wav = tmp_path / "a.wav"
+    wav.write_bytes(b"")
+    asr._force_cpu.clear()
+    asr._force_cpu[("medium", "auto")] = 100.0
+    now = {"t": 50.0}
+    monkeypatch.setattr(asr.time, "monotonic", lambda: now["t"])
+
+    asr.transcribe(wav, model="medium", device="auto", language="tr")
+    assert seen == ["cpu"]            # süre dolmadı: CPU
+    now["t"] = 101.0
+    asr.transcribe(wav, model="medium", device="auto", language="tr")
+    assert seen == ["cpu", "auto"]    # süre doldu: GPU yeniden denendi
+    assert ("medium", "auto") not in asr._force_cpu
