@@ -41,6 +41,8 @@ Basılı tut → konuş → bırak.
 | F9  | Türkçe konuş → İngilizce yapıştırılır |
 | F10 | İngilizce konuş → Türkçe yapıştırılır |
 
+F8'de dil otomatik algılanır ama **yalnız Türkçe ve İngilizce arasında** (`asr.DICTATE_LANGUAGES`). Önceden tüm diller aday olduğu için kısa/karışık konuşmada Rusça gibi yanlış dil seçilebiliyordu (günlükte `ru`, olasılık 0,37). F9/F10'da dil zaten sabittir.
+
 0,4 saniyeden kısa basışlar yok sayılır (`min_record_ms`). Kayıt `max_record_s` (varsayılan 600 sn) sonunda kendiliğinden biter. Model yüklenirken basılan kısayol yok sayılır ve pencerede uyarı çıkar.
 
 **Tuş seçerken:** bazı dizüstülerde F1–F7 donanım işlevlerine (ses, parlaklık…) bağlıdır ve Windows'a hiç tuş olayı göndermez, bu yüzden kısayol olarak kullanılamaz. F11 çoğu programda tam ekran yapar. F8–F10 sessiz ve sorunsuz çalıştı.

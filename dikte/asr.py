@@ -6,6 +6,7 @@ import time
 
 log = logging.getLogger(__name__)
 
+DICTATE_LANGUAGES = ("tr", "en")  # F8'de otomatik algılama yalnız bu diller arasında seçer
 CPU_RETRY_S = 300  # GPU hatasından sonra bu kadar süre CPU kullan, sonra GPU'yu yeniden dene
 _models: dict[tuple[str, str], object] = {}
 _lock = threading.Lock()
@@ -45,8 +46,31 @@ def _get_model(model: str, device: str):
         return _models[key]
 
 
+def _detect_probs(model_obj, wav: Path) -> list[tuple[str, float]]:
+    from faster_whisper.audio import decode_audio
+    audio = decode_audio(str(wav), sampling_rate=16000)
+    return model_obj.detect_language(audio, vad_filter=True)[2]
+
+
+def _pick_language(model_obj, wav: Path) -> str | None:
+    """Otomatik dil algılamayı DICTATE_LANGUAGES ile sınırlar (kısa konuşmada 'ru' gibi sapmalar olmasın)."""
+    try:
+        probs = {lang: p for lang, p in _detect_probs(model_obj, wav) if lang in DICTATE_LANGUAGES}
+    except Exception:
+        log.warning("Dil algılama başarısız, Whisper'ın kendi tahmini kullanılacak", exc_info=True)
+        return None
+    if not probs:
+        return None
+    chosen = max(probs, key=probs.get)
+    log.info("Dil seçildi: %s (adaylar: %s)", chosen, {k: round(v, 2) for k, v in probs.items()})
+    return chosen
+
+
 def _run(wav: Path, model: str, device: str, language: str | None) -> str:
-    segments, _info = _get_model(model, device).transcribe(
+    model_obj = _get_model(model, device)
+    if language is None:
+        language = _pick_language(model_obj, wav)
+    segments, _info = model_obj.transcribe(
         str(wav), language=language, vad_filter=True)
     # Segmentler tembel üretilir; CUDA DLL hataları burada da çıkabilir.
     return "".join(seg.text for seg in segments).strip()

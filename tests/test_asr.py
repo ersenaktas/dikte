@@ -29,13 +29,40 @@ def test_transcribe_joins_segments_and_passes_language(monkeypatch, tmp_path):
     assert isinstance(fake.kwargs_seen["wav"], str)  # Path değil, str yol
 
 
-def test_transcribe_auto_language(monkeypatch, tmp_path):
+def test_transcribe_auto_language_picks_among_candidates(monkeypatch, tmp_path):
     fake = FakeModel()
     monkeypatch.setattr(asr, "_get_model", lambda m, d: fake)
+    # Rusça en yüksek olsa da yalnız tr/en adaylarından biri seçilir.
+    monkeypatch.setattr(asr, "_detect_probs",
+                        lambda m, w: [("ru", 0.40), ("en", 0.30), ("tr", 0.20)])
     wav = tmp_path / "a.wav"
     wav.write_bytes(b"")
     asr.transcribe(wav, model="medium", device="cpu", language=None)
-    assert fake.kwargs_seen["language"] is None
+    assert fake.kwargs_seen["language"] == "en"
+
+
+def test_auto_language_falls_back_when_detection_fails(monkeypatch, tmp_path):
+    fake = FakeModel()
+    monkeypatch.setattr(asr, "_get_model", lambda m, d: fake)
+
+    def boom(m, w):
+        raise RuntimeError("algılanamadı")
+
+    monkeypatch.setattr(asr, "_detect_probs", boom)
+    wav = tmp_path / "a.wav"
+    wav.write_bytes(b"")
+    asr.transcribe(wav, model="medium", device="cpu", language=None)
+    assert fake.kwargs_seen["language"] is None  # Whisper'ın kendi tahmini
+
+
+def test_explicit_language_skips_detection(monkeypatch, tmp_path):
+    fake = FakeModel()
+    monkeypatch.setattr(asr, "_get_model", lambda m, d: fake)
+    monkeypatch.setattr(asr, "_detect_probs", lambda m, w: (_ for _ in ()).throw(AssertionError("çağrılmamalı")))
+    wav = tmp_path / "a.wav"
+    wav.write_bytes(b"")
+    asr.transcribe(wav, model="medium", device="cpu", language="tr")
+    assert fake.kwargs_seen["language"] == "tr"
 
 
 def test_cuda_failure_during_transcribe_retries_on_cpu(monkeypatch, tmp_path):
