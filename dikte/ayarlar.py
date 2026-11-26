@@ -9,6 +9,27 @@ from dikte.config import load_settings, save_settings
 _window_open = threading.Lock()  # aynı anda tek pencere
 
 
+_SKIP_KEYSYMS = {"Tab", "ISO_Left_Tab", "Shift_L", "Shift_R", "Control_L", "Control_R",
+                 "Alt_L", "Alt_R", "Caps_Lock", "Num_Lock", "Scroll_Lock", "Meta_L", "Meta_R"}
+_KEYSYM_TO_KEY = {"Prior": "page up", "Next": "page down", "Return": "enter",
+                  "Escape": "esc", "Pause": "pause"}
+
+
+def keysym_to_key(keysym: str) -> str | None:
+    """tk keysym → `keyboard` kütüphanesinin tuş adı; yoksayılan tuşlar için None."""
+    if keysym in _SKIP_KEYSYMS:
+        return None
+    return _KEYSYM_TO_KEY.get(keysym, keysym.lower())
+
+
+def _capture_key(event, var) -> str | None:
+    key = keysym_to_key(event.keysym)
+    if key is None:
+        return None  # Tab ile alanlar arası gezinme sürsün
+    var.set(key)
+    return "break"  # tuş kutuya yazılmasın
+
+
 def open_settings_window(settings_path: Path, on_saved: Callable[[], None]) -> None:
     if not _window_open.acquire(blocking=False):
         return
@@ -48,6 +69,7 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
                             ("en_to_tr", "İngilizce → Türkçe")):
             var, w = entry(s.hotkeys.get(mode, ""))
             hk_vars[mode] = var
+            w.bind("<KeyPress>", lambda e, v=var: _capture_key(e, v))  # kutuya tıkla, tuşa bas
             add(f"Kısayol: {label}", w)
 
         model_var = tk.StringVar(value=s.asr_model)
