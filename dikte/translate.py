@@ -2,6 +2,7 @@
 import requests
 
 from dikte.config import LANGUAGES
+from dikte.i18n import t
 
 SYSTEM_PROMPT = (
     "You are a translation engine. Translate the user's text into the target language "
@@ -23,7 +24,7 @@ class TranslateError(Exception):
 def translate(text: str, provider: str, base_url: str, api_key: str, model: str,
               target_lang: str, timeout: float = 20.0, system_prompt: str | None = None) -> str:
     if provider == "api" and not api_key:
-        raise TranslateError("Çeviri API anahtarı boş")
+        raise TranslateError(t("translate.api_key_empty"))
     url = base_url.rstrip("/") + "/chat/completions"
     headers = {"Content-Type": "application/json"}
     if api_key:
@@ -41,9 +42,9 @@ def translate(text: str, provider: str, base_url: str, api_key: str, model: str,
         resp.raise_for_status()
         out = resp.json()["choices"][0]["message"]["content"].strip()
     except Exception as exc:
-        raise TranslateError(f"Çeviri başarısız ({provider}): {exc}") from exc
+        raise TranslateError(t("translate.failed", provider=provider, error=exc)) from exc
     if not out:
-        raise TranslateError(f"Çeviri boş döndü ({provider})")
+        raise TranslateError(t("translate.empty", provider=provider))
     return out
 
 
@@ -67,7 +68,7 @@ def _with_fallback(text: str, settings, target_lang: str, system_prompt: str | N
     try:
         return _translate_local(text, settings, target_lang, system_prompt)
     except TranslateError as second:
-        raise TranslateError(f"{first}; yerel yedek: {second}") from first
+        raise TranslateError(t("translate.local_fallback", first=first, second=second)) from first
 
 
 def translate_with_fallback(text: str, settings, target_lang: str) -> str:

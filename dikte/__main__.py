@@ -7,6 +7,7 @@ import sys
 import threading
 
 from dikte.config import AUTO, DEFAULT_SETTINGS_PATH, Settings, load_settings, save_settings
+from dikte.i18n import resolve_language, set_language, system_locale, t
 
 log = logging.getLogger("dikte")
 
@@ -16,9 +17,9 @@ def validate_hotkeys(hk: dict) -> str | None:
     for mode, key in hk.items():
         k = (key or "").strip().lower()
         if not k:
-            return f"'{mode}' için kısayol boş"
+            return t("app.hotkey_empty", mode=mode)
         if k in seen:
-            return f"'{k}' tuşu hem '{seen[k]}' hem '{mode}' için atanmış"
+            return t("app.hotkey_duplicate", key=k, first=seen[k], second=mode)
         seen[k] = mode
     return None
 
@@ -48,14 +49,14 @@ def route_start(mode: str, ready, begin, open_window, notify, selection_fn=None,
                 selection = selection_fn()
             except Exception:
                 log.exception("Seçim yakalanamadı")
-                notify("Seçim alınamadı")
+                notify(t("app.selection_failed"))
                 return
             open_window(selection)
 
         spawn(work)
         return
     if not ready.is_set():
-        notify("Model yükleniyor, birazdan deneyin")
+        notify(t("app.model_loading_wait"))
         return
     begin(mode)
 
@@ -105,7 +106,12 @@ def _run(settings_path: Path) -> int:
 
     if not settings_path.exists():
         save_settings(Settings(), settings_path)  # bozuk dosyanın üzerine asla yazılmaz
-    box = {"s": load_settings(settings_path)}
+    initial = load_settings(settings_path)
+    # Arayüz dili pencere/tepsi kurulmadan seçilir; değişiklik yeniden başlatınca geçerli.
+    set_language(resolve_language(initial.ui_language, system_locale()))
+    if initial.load_error:
+        initial = load_settings(settings_path)  # hata metni seçilen dilde olsun
+    box = {"s": initial}
 
     def current() -> Settings:
         return box["s"]
@@ -126,12 +132,12 @@ def _run(settings_path: Path) -> int:
             return
         err = validate_hotkeys(new.hotkeys)
         if err:
-            notify(f"Ayarlar uygulanmadı: {err}")
+            notify(t("app.settings_not_applied", error=err))
             return
         box["s"] = new
         listener.update_hotkeys(new.hotkeys)
         tray.icon.update_menu()
-        notify("Ayarlar uygulandı")
+        notify(t("app.settings_applied"))
 
     def open_settings():
         open_settings_window(settings_path, on_saved)
@@ -175,20 +181,20 @@ def _run(settings_path: Path) -> int:
 
     def warm_up():
         s = current()
-        notify("Model yükleniyor…")
+        notify(t("status.loading"))
         asr.preload(s.asr_model, s.asr_device)
         ready.set()
         set_state("idle")
-        notify("Hazır")
+        notify(t("app.ready"))
 
     def setup(icon):
         icon.visible = True
         s = current()
         if s.load_error:
-            notify(f"{s.load_error} — varsayılan ayarlar kullanılıyor")
+            notify(t("app.settings_defaults", error=s.load_error))
         err = validate_hotkeys(s.hotkeys)
         if err:
-            notify(f"Kısayol hatası: {err}")
+            notify(t("app.hotkey_error", error=err))
         listener.start()
         threading.Thread(target=warm_up, daemon=True).start()
 

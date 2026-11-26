@@ -7,6 +7,7 @@ import threading
 import time
 
 from dikte.config import AUTO, Settings, normalize_dictate_languages, normalize_translate_modes
+from dikte.i18n import t
 
 log = logging.getLogger(__name__)
 
@@ -79,7 +80,7 @@ class Pipeline:
                 log.exception("Kayıt başlatılamadı")
                 self._busy = False
                 self._active_mode = None
-                self._notify_fn(f"Kayıt başlatılamadı: {exc}")
+                self._notify_fn(t("pipeline.record_failed", error=exc))
                 return False
             self._recorder = rec
         self._state_fn("recording")
@@ -113,7 +114,7 @@ class Pipeline:
             return Result("too_short")
         peak = getattr(self._recorder, "peak", None)
         if isinstance(peak, (int, float)) and peak < SILENCE_PEAK:
-            self._notify_fn("Ses algılanamadı – mikrofon seviyesi çok düşük")
+            self._notify_fn(t("pipeline.too_quiet"))
             return Result("empty")
         self._state_fn("processing")
         settings = self._settings_provider()
@@ -122,10 +123,10 @@ class Pipeline:
             text = self._transcribe_fn(wav, language=language).strip()
         except Exception as exc:
             log.exception("ASR başarısız")
-            self._notify_fn(f"Transkript hatası: {exc}")
+            self._notify_fn(t("pipeline.asr_failed", error=exc))
             return Result("asr_failed")
         if not text:
-            self._notify_fn("Ses algılanamadı")
+            self._notify_fn(t("pipeline.no_speech"))
             return Result("empty")
         log.info("Transkript (%d karakter): %r", len(text), text[:300])
         if target_lang:
@@ -136,7 +137,7 @@ class Pipeline:
             except Exception as exc:
                 log.warning("Çeviri başarısız: %s", exc)
                 self._copy_fn(text)
-                self._notify_fn(f"Çeviri başarısız, ham metin panoda: {exc}")
+                self._notify_fn(t("pipeline.translate_failed", error=exc))
                 return Result("translate_failed", text, False)
         else:
             text_out = text
@@ -145,7 +146,7 @@ class Pipeline:
             self._notify_fn(_preview(text_out))
             return Result("ok", text_out, True)
         if outcome == "focus_changed":
-            self._notify_fn("Pencere değişti, metin panoda")
+            self._notify_fn(t("pipeline.focus_changed"))
             return Result("focus_changed", text_out, False)
-        self._notify_fn("Yapıştırılamadı, metin panoda")
+        self._notify_fn(t("pipeline.paste_failed"))
         return Result("paste_failed", text_out, False)
