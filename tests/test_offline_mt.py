@@ -41,6 +41,13 @@ def test_split_sentences_and_lines_preserved():
     assert om.join_segments([["a", "b"]], "ja") == "ab"
 
 
+def test_cjk_sentences_split_without_spaces():
+    count = lambda s: len(s)  # noqa: E731
+    lines = om.split_segments("今日は。明日は！", count)
+    assert lines == [["今日は。", "明日は！"]]
+    assert om.join_segments(lines, "ja") == "今日は。明日は！"
+
+
 def test_long_sentence_split_by_token_budget():
     count = lambda s: len(s.split())  # noqa: E731
     sentence = " ".join(f"k{i}" for i in range(10))

@@ -22,7 +22,7 @@ LICENSE = "CC-BY-NC-4.0"
 REQUIRED_FILES = ("model.bin", "config.json", "sentencepiece.bpe.model", "shared_vocabulary.txt")
 MAX_SEGMENT_TOKENS = 200
 BEAM_SIZE = 4
-MAX_DECODING_LENGTH = 256
+MAX_DECODING_LENGTH = 2 * MAX_SEGMENT_TOKENS
 AUTO = "auto"
 
 # config.LANGUAGES kodları → NLLB-200 (FLORES-200) kodları
@@ -34,7 +34,8 @@ NLLB_CODES = {
 }
 # Boşluksuz yazılan diller: parçalar birleştirilirken araya boşluk konmaz.
 _NO_SPACE = {"ja", "zh"}
-_SENTENCE_END = re.compile(r"(?<=[.!?…。！？])\s+")
+# Latin/Arap noktalamadan sonra boşlukta; Japonca/Çince noktalamadan sonra boşluksuz da bölünür.
+_SENTENCE_END = re.compile(r"(?<=[.!?…؟])\s+|(?<=[。！？])\s*")
 
 
 class OfflineTranslateError(Exception):
@@ -71,7 +72,7 @@ def pick_candidate(probs, candidates=None) -> str | None:
 
 
 def split_sentences(line: str) -> list[str]:
-    return [s for s in _SENTENCE_END.split(line.strip()) if s]
+    return [s.strip() for s in _SENTENCE_END.split(line.strip()) if s and s.strip()]
 
 
 def split_long(sentence: str, count: Callable[[str], int], max_tokens: int) -> list[str]:
