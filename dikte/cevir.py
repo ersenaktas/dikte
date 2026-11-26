@@ -104,19 +104,21 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
     try:
         root = tk.Tk()
         root.title("Dikte — Metin çevir")
-        root.geometry("520x480")
+        root.geometry("900x380")
+        root.minsize(640, 260)
         closed = threading.Event()
         rerun = threading.Event()
         inbox = _inbox
         frm = ttk.Frame(root, padding=12)
         frm.pack(fill="both", expand=True)
-        frm.columnconfigure(0, weight=1)
+        # Metin solda, çeviri sağda (yan yana); iki sütun eşit genişlikte büyür.
+        frm.columnconfigure(0, weight=1, uniform="yan")
+        frm.columnconfigure(1, weight=1, uniform="yan")
         frm.rowconfigure(1, weight=1)
-        frm.rowconfigure(6, weight=1)
 
         ttk.Label(frm, text="Metin").grid(row=0, column=0, sticky="w")
-        src = tk.Text(frm, height=8, wrap="word", undo=True)
-        src.grid(row=1, column=0, sticky="nsew", pady=(0, 8))
+        src = tk.Text(frm, height=8, width=30, wrap="word", undo=True)
+        src.grid(row=1, column=0, sticky="nsew", padx=(0, 6), pady=(0, 8))
 
         bar = ttk.Frame(frm)
         bar.grid(row=2, column=0, sticky="we")
@@ -130,14 +132,14 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
         btn.pack(side="left")
 
         err_var = tk.StringVar(master=root, value="")
-        ttk.Label(frm, textvariable=err_var, foreground="#c00", wraplength=480).grid(
-            row=3, column=0, sticky="w", pady=4)
+        ttk.Label(frm, textvariable=err_var, foreground="#c00", wraplength=820).grid(
+            row=3, column=0, columnspan=2, sticky="w", pady=4)
 
-        ttk.Label(frm, text="Çeviri").grid(row=5, column=0, sticky="w")
-        out = tk.Text(frm, height=8, wrap="word", state="disabled")
-        out.grid(row=6, column=0, sticky="nsew", pady=(0, 8))
+        ttk.Label(frm, text="Çeviri").grid(row=0, column=1, sticky="w", padx=(6, 0))
+        out = tk.Text(frm, height=8, width=30, wrap="word", state="disabled")
+        out.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=(0, 8))
         copy_btn = ttk.Button(frm, text="Kopyala")
-        copy_btn.grid(row=7, column=0, sticky="e")
+        copy_btn.grid(row=2, column=1, sticky="e")
 
         def set_out(text: str) -> None:
             out.configure(state="normal")

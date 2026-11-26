@@ -97,7 +97,7 @@ Bir uygulamada metni seçip F7'ye bas: seçim kopyalanır (Ctrl+C), panonun eski
 
 ## Metin çevirme penceresi
 
-Tepsi menüsü → **Metin çevir…** (boş açılır) ya da F7 (seçimle): üstteki kutuya metni yapıştır, **hedef dili** seç, **Çevir**'e bas (ya da Ctrl+Enter). Varsayılan hedef **Türkçe**; listenin ilk seçeneği **Otomatik (Türkçe ↔ İngilizce)** (etiket `selection_languages`'tan türer, iki dilli kural yukarıda), diğer seçenekler sabit hedef dildir (kaynak dili model kendisi algılar). Çeviri altta salt-okunur kutuda çıkar; **Kopyala** panoya alır. Aynı anda tek pencere açılır, normal bir pencere olduğu için odak alır.
+Tepsi menüsü → **Metin çevir…** (boş açılır) ya da F7 (seçimle): üstteki kutuya metni yapıştır, **hedef dili** seç, **Çevir**'e bas (ya da Ctrl+Enter). Varsayılan hedef **Türkçe**; listenin ilk seçeneği **Otomatik (Türkçe ↔ İngilizce)** (etiket `selection_languages`'tan türer, iki dilli kural yukarıda), diğer seçenekler sabit hedef dildir (kaynak dili model kendisi algılar). Metin solda, çeviri sağda (yan yana, salt-okunur kutuda) çıkar; **Kopyala** panoya alır. Aynı anda tek pencere açılır, normal bir pencere olduğu için odak alır.
 
 F9/F10 ile aynı sağlayıcı ve ayarlar kullanılır: önce `translate_provider` (API), başarısız olursa ve `fallback_to_local` açıksa yerel model. Çeviri arka planda çalışır (API 20 sn, yerel 90 sn zaman aşımı), sürerken düğme "Çevriliyor…" olur. Hata pencerenin içinde kırmızı yazıyla görünür. Ücretsiz API günlük limitine (bkz. yukarı) bu pencere de sayılır.
 
