@@ -5,12 +5,14 @@ import logging
 import os
 import threading
 
+from dikte import offline_mt
 from dikte.config import AUTO, LANGUAGES, language_name, load_settings, save_settings
 from dikte.i18n import available_languages, t
 
 log = logging.getLogger(__name__)
 
 _window_open = threading.Lock()  # aynı anda tek pencere
+_downloading = threading.Event()  # çevrimdışı model indirmesi sürüyor (pencere kapansa da)
 
 
 _SKIP_KEYSYMS = {"Tab", "ISO_Left_Tab", "Shift_L", "Shift_R", "Control_L", "Control_R",
@@ -90,6 +92,15 @@ def validate_selection_pair(a: str, b: str) -> str | None:
 def ui_language_choices() -> dict[str, str]:
     """Arayüz dili listesi: kod → gösterilen ad ("auto" başta, diller kendi dillerindeki adla)."""
     return {AUTO: language_name(AUTO), **available_languages()}
+
+
+def offline_state_text(available: bool) -> str:
+    return t("offline.state_ready") if available else t("offline.state_missing")
+
+
+def download_percent(fraction: float) -> int:
+    """0..1 → 0..100 (sınır dışı değerler kırpılır)."""
+    return int(round(max(0.0, min(1.0, fraction)) * 100))
 
 
 def open_settings_window(settings_path: Path, on_saved: Callable[[], None]) -> None:
@@ -178,6 +189,8 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
         radios = ttk.Frame(frm)
         ttk.Radiobutton(radios, text="API", value="api", variable=provider_var).pack(side="left")
         ttk.Radiobutton(radios, text=t("settings.provider.local"), value="local", variable=provider_var).pack(side="left")
+        ttk.Radiobutton(radios, text=t("settings.provider.offline"), value="offline",
+                        variable=provider_var).pack(side="left")
         add(t("settings.provider"), radios)
 
         base_var, w = entry(s.translate_base_url)
@@ -193,6 +206,97 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
         add(t("settings.local_url"), w)
         local_model_var, w = entry(s.local_model)
         add(t("settings.local_model"), w)
+
+        # --- Çevrimdışı çeviri: model kullanıcı onayıyla indirilir ---
+        closed = threading.Event()
+        ttk.Label(frm, text=t("offline.section"), font=("Segoe UI", 9, "bold")).grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=(8, 2))
+        row += 1
+        offline_ready = offline_mt.is_available()  # yalnız yerel önbelleğe bakar
+        offline_state_var = tk.StringVar(root, value=offline_state_text(offline_ready))
+        offline_box = ttk.Frame(frm)
+        ttk.Label(offline_box, textvariable=offline_state_var).pack(side="left")
+        dl_btn = ttk.Button(offline_box, text=t("offline.download"))
+        confirm_box = ttk.Frame(offline_box)
+        ttk.Label(confirm_box, text=t("offline.confirm", size=offline_mt.APPROX_SIZE_MB)).pack(side="left")
+        yes_btn = ttk.Button(confirm_box, text=t("offline.yes"))
+        yes_btn.pack(side="left", padx=(6, 0))
+        no_btn = ttk.Button(confirm_box, text=t("offline.no"))
+        no_btn.pack(side="left", padx=(4, 0))
+        progress = ttk.Progressbar(offline_box, length=140, maximum=100)
+        if _downloading.is_set():  # önceki pencerede başlayan indirme sürüyor
+            offline_state_var.set(t("offline.downloading", percent="…"))
+        elif not offline_ready:
+            dl_btn.pack(side="left", padx=(8, 0))
+        add("", offline_box)
+        ttk.Label(frm, text=t("offline.info", size=offline_mt.APPROX_SIZE_MB,
+                              license=offline_mt.LICENSE), foreground="#666").grid(
+            row=row, column=1, sticky="w")
+        row += 1
+        offline_msg_var = tk.StringVar(root, value="")
+        ttk.Label(frm, textvariable=offline_msg_var, wraplength=360).grid(
+            row=row, column=1, sticky="w")
+        row += 1
+        offline_fallback_var = tk.BooleanVar(root, value=s.offline_fallback)
+        add("", ttk.Checkbutton(frm, text=t("offline.use_fallback"), variable=offline_fallback_var))
+
+        def post(fn):
+            """Worker thread'den Tk thread'ine; pencere kapandıysa sonuç yok sayılır."""
+            if closed.is_set():
+                return
+            try:
+                root.after(0, lambda: None if closed.is_set() else fn())
+            except Exception:  # pencere kapandı / mainloop bitti
+                pass
+
+        def ask_download():
+            offline_msg_var.set("")
+            dl_btn.pack_forget()
+            confirm_box.pack(side="left", padx=(8, 0))
+
+        def cancel_download():
+            confirm_box.pack_forget()
+            dl_btn.pack(side="left", padx=(8, 0))
+
+        def on_progress(fraction: float):
+            pct = download_percent(fraction)
+            progress["value"] = pct
+            offline_state_var.set(t("offline.downloading", percent=pct))
+
+        def on_done(ok: bool, message: str):
+            progress.pack_forget()
+            offline_msg_var.set(message)
+            offline_state_var.set(offline_state_text(ok))
+            if not ok:
+                dl_btn.pack(side="left", padx=(8, 0))
+
+        def start_download():
+            if _downloading.is_set():
+                return
+            _downloading.set()
+            confirm_box.pack_forget()
+            progress["value"] = 0
+            progress.pack(side="left", padx=(8, 0))
+            on_progress(0.0)
+
+            def work():
+                try:
+                    offline_mt.download_model(lambda f: post(lambda: on_progress(f)))
+                    result = (True, t("offline.download_done"))
+                except offline_mt.OfflineTranslateError as exc:
+                    result = (False, str(exc))
+                except Exception as exc:
+                    log.exception("Çevrimdışı model indirilemedi")
+                    result = (False, t("offline.download_failed", error=exc))
+                finally:
+                    _downloading.clear()
+                post(lambda: on_done(*result))
+
+            threading.Thread(target=work, daemon=True).start()
+
+        dl_btn.configure(command=ask_download)
+        yes_btn.configure(command=start_download)
+        no_btn.configure(command=cancel_download)
 
         ui_langs = ui_language_choices()
         ui_lang_var = tk.StringVar(root, value=ui_langs.get(s.ui_language, ui_langs[AUTO]))
@@ -233,12 +337,20 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
             new.fallback_to_local = bool(fallback_var.get())
             new.local_base_url = local_url_var.get().strip()
             new.local_model = local_model_var.get().strip()
+            new.offline_fallback = bool(offline_fallback_var.get())
             new.ui_language = next((c for c, n in ui_langs.items() if n == ui_lang_var.get()), AUTO)
             save_settings(new, settings_path)
+            closed.set()
             root.destroy()
             on_saved()
 
+        def on_close():
+            closed.set()
+            root.destroy()
+
         ttk.Button(frm, text=t("settings.save"), command=save).grid(row=row, column=1, sticky="e", pady=(8, 0))
+        root.protocol("WM_DELETE_WINDOW", on_close)
         root.mainloop()
+        closed.set()
     finally:
         _window_open.release()

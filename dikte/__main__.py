@@ -77,6 +77,29 @@ def _both(*fns):
     return call
 
 
+def short_translate_error(exc: Exception) -> Exception:
+    """Çevrimdışı model yokken çeviri hatası: dar durum penceresinde önce kısa ipucu görünsün
+    ("Çevrimdışı model yok: …"), ardından asıl hata. Diğer hatalar olduğu gibi döner."""
+    if not getattr(exc, "offline_missing", False):
+        return exc
+    detail = getattr(exc, "detail", None) or str(exc)
+    return type(exc)(t("offline.status_message", hint=t("offline.status_hint"), error=detail),
+                     offline_missing=True, detail=detail)
+
+
+def with_short_errors(translate_fn):
+    """Kayıt hattının çeviri çağrısını sarar: hata akışı aynı, yalnız metin kısalır."""
+    def call(text, target_lang):
+        try:
+            return translate_fn(text, target_lang)
+        except Exception as exc:
+            short = short_translate_error(exc)
+            if short is exc:
+                raise
+            raise short from exc
+    return call
+
+
 def _transcribe(asr, wav, language, s: Settings) -> str:
     """language "auto" → kısıtsız algılama (language=None, boş aday); None → dikte adayları."""
     if language == AUTO:
@@ -158,8 +181,8 @@ def _run(settings_path: Path) -> int:
                                           current().max_record_s,
                                           on_level=arayuz.set_level),
         transcribe_fn=lambda wav, language: _transcribe(asr, wav, language, current()),
-        translate_fn=lambda text, target_lang: translate_with_fallback(
-            text, current(), target_lang),
+        translate_fn=with_short_errors(lambda text, target_lang: translate_with_fallback(
+            text, current(), target_lang)),
         paste_fn=paste.paste_text,
         copy_fn=paste.copy_only,
         window_fn=paste.foreground_window,
