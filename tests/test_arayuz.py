@@ -60,3 +60,19 @@ def test_recording_takes_priority_over_message():
 
 def test_format_elapsed():
     assert format_elapsed(0) == "0:00" and format_elapsed(61.9) == "1:01"
+
+
+def test_clamp_position_keeps_window_on_screen():
+    from dikte.arayuz import WIDTH, HEIGHT, clamp_position
+    assert clamp_position(-50, -20, 1920, 1080) == (0, 0)
+    assert clamp_position(5000, 5000, 1920, 1080) == (1920 - WIDTH, 1080 - HEIGHT)
+    assert clamp_position(100, 200, 1920, 1080) == (100, 200)
+
+
+def test_position_roundtrip_and_missing_file(tmp_path):
+    from dikte.arayuz import load_position, save_position
+    p = tmp_path / "pencere.json"
+    assert load_position(p) is None
+    save_position(p, 120, 340)
+    assert load_position(p) == (120, 340)
+    assert load_position(None) is None

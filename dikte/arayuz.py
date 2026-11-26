@@ -3,6 +3,8 @@
 Saf mantık (`ViewModel`, `STYLES`) tk'den bağımsızdır ve ayrıca test edilir.
 """
 from dataclasses import dataclass
+from pathlib import Path
+import json
 import logging
 import queue
 import threading
@@ -76,6 +78,28 @@ class ViewModel:
         return View(color, text, False, 0.0)
 
 
+def clamp_position(x: int, y: int, screen_w: int, screen_h: int) -> tuple[int, int]:
+    """Pencereyi ekran içinde tutar (ekran değişmişse kaybolmasın)."""
+    return (max(0, min(x, screen_w - WIDTH)), max(0, min(y, screen_h - HEIGHT)))
+
+
+def load_position(path: Path | None) -> tuple[int, int] | None:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return int(data["x"]), int(data["y"])
+    except Exception:
+        return None
+
+
+def save_position(path: Path | None, x: int, y: int) -> None:
+    if path is None:
+        return
+    try:
+        Path(path).write_text(json.dumps({"x": x, "y": y}), encoding="utf-8")
+    except OSError:
+        log.exception("Pencere konumu kaydedilemedi")
+
+
 # --- Windows: pencerenin odağı çalmasını engelle -----------------------------------
 
 GWL_EXSTYLE = -20
@@ -96,7 +120,8 @@ def _make_noactivate(widget) -> None:
 
 
 class Arayuz:
-    def __init__(self, visible: bool = True):
+    def __init__(self, visible: bool = True, pos_path: Path | None = None):
+        self._pos_path = pos_path  # sürüklenen pencerenin konumu burada saklanır
         self._q: queue.Queue = queue.Queue()
         self._vm = ViewModel()
         self._visible = visible
@@ -138,11 +163,29 @@ class Arayuz:
             root.overrideredirect(True)
             root.attributes("-topmost", True)
             root.attributes("-alpha", 0.9)
-            x = (root.winfo_screenwidth() - WIDTH) // 2
-            y = root.winfo_screenheight() - HEIGHT - 90
+            sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+            saved = load_position(self._pos_path)
+            x, y = clamp_position(*saved, sw, sh) if saved else (
+                (sw - WIDTH) // 2, sh - HEIGHT - 90)
             root.geometry(f"{WIDTH}x{HEIGHT}+{x}+{y}")
-            canvas = tk.Canvas(root, width=WIDTH, height=HEIGHT, highlightthickness=0, bd=0)
+            canvas = tk.Canvas(root, width=WIDTH, height=HEIGHT, highlightthickness=0, bd=0,
+                               cursor="fleur")
             canvas.pack(fill="both", expand=True)
+            drag = {"dx": 0, "dy": 0}
+
+            def on_press(e):
+                drag["dx"], drag["dy"] = e.x_root - root.winfo_x(), e.y_root - root.winfo_y()
+
+            def on_motion(e):
+                nx, ny = clamp_position(e.x_root - drag["dx"], e.y_root - drag["dy"], sw, sh)
+                root.geometry(f"+{nx}+{ny}")
+
+            def on_release(_e):
+                save_position(self._pos_path, root.winfo_x(), root.winfo_y())
+
+            canvas.bind("<ButtonPress-1>", on_press)
+            canvas.bind("<B1-Motion>", on_motion)
+            canvas.bind("<ButtonRelease-1>", on_release)
             root.update_idletasks()
             _make_noactivate(root)
             if not self._visible:
