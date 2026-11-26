@@ -42,7 +42,7 @@ Varsayılan kısayollar ve diller (ikisi de ayarlardan değişir):
 | F8  | Dikte: konuşulan metin olduğu gibi yapıştırılır (dil, `dictate_languages` arasından otomatik) |
 | F9  | Türkçe konuş → İngilizce yapıştırılır (`translate_modes.tr_to_en`) |
 | F10 | İngilizce konuş → Türkçe yapıştırılır (`translate_modes.en_to_tr`) |
-| F7  | Metin çevirme penceresini açar: **seçili metin varsa pencerede otomatik çevrilir (metne dokunulmaz)**, yoksa boş açılır (basılı tutulmaz, tek basış; pencere zaten açıksa yenisi açılmaz); ayarlardan değiştirilebilir (`hotkeys.translate_window`) |
+| F7  | Metin çevirme penceresini açar: **seçili metin varsa pencerede otomatik çevrilir (metne dokunulmaz)**, yoksa boş açılır (basılı tutulmaz, tek basış; pencere zaten açıksa yenisi açılmaz, yeni seçim açık pencereye taşınır); ayarlardan değiştirilebilir (`hotkeys.translate_window`) |
 
 ### Diller
 
@@ -91,7 +91,8 @@ Bir uygulamada metni seçip F7'ye bas: seçim kopyalanır (Ctrl+C), panonun eski
 - **İki dilli kural:** `selection_languages: ["tr", "en"]` ([A, B], Ayarlar'da "Seçim çevirisi dilleri"). Pencerenin varsayılan hedefi **Otomatik (Türkçe ↔ İngilizce)**: metin A dilindeyse B'ye, değilse A'ya çevrilir. Varsayılan: Türkçe seçim İngilizceye, başka her şey Türkçeye. İki dil farklı olmalı, `auto` seçilemez; geçersiz değer varsayılana düşer. Listeden başka bir hedef dil seçilirse çeviri o dile sabitlenir.
 - **Pano:** işlem öncesi panonun **metni** yedeklenir ve yakalamadan hemen sonra geri yüklenir (seçim bulunsa da bulunmasa da). Yalnız metin yedeklenir: panoda görsel/dosya vardıysa geri gelmez.
 - Çeviri sağlayıcısı F9/F10 ile aynıdır (API, yedek yerel); pencerenin çeviri iş parçacığında koşar, kısayol dinleyicisini bloklamaz.
-- **Pencere zaten açıksa** F7 yeni pencere açmaz ve yeni seçimi kaynak kutusuna taşımaz (yok sayılır); metni elle yapıştır ya da pencereyi kapatıp yeniden bas.
+- **Pencere zaten açıksa** F7 yeni pencere açmaz: yeni seçim mevcut pencerenin kaynak kutusunu değiştirir ve otomatik yeniden çevrilir (çeviri sürüyorsa bitince son metinle yeniden çevrilir); pencere öne gelir. Seçim yoksa içeriğe dokunulmaz, pencere yalnız öne gelir.
+- **Öne gelme:** pencere hem ilk açılışta hem yeni seçimde gerçekten öne gelir (simge durumundaysa geri açılır; Windows ön plan kısıtı için kısa süre "en üstte" yapılıp ~300 ms sonra bırakılır, kalıcı topmost değildir).
 - **Sınırlar:** Ctrl+C'nin kopyalama olmadığı uygulamalar (terminaller: Ctrl+C kesme sinyali yollar, orada seçim çevirisi kullanılmamalı) ve kopyalamaya izin vermeyen alanlar; bunlarda pencere boş açılır.
 
 ## Metin çevirme penceresi
@@ -138,7 +139,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (119 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (123 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 
@@ -152,6 +153,7 @@ Gerçek mikrofon, global kısayol ve tepsiyle elle denendi ve çalıştı:
 
 Henüz doğrulanmadı:
 
+- F7 ile açık çeviri penceresine yeni seçim taşıma ve pencerenin gerçekten öne gelmesi (GUI'de denenmedi; yalnız kuyruk mantığı ve öne getirme çağrı sırası testli)
 - F7 ile seçili metni çeviri penceresinde açma (gerçek uygulamada seçili metinle, gerçek pano ve Ctrl+C ile; panonun geri yüklenmesi ve pencerenin otomatik çevirmesi elle denenmedi; yalnız sahte pano/klavye ile testli; Ayarlar'daki "Seçim çevirisi dilleri" kutuları da elle denenmedi)
 
 - F7 ile metin çevirme penceresini açan global kısayol (gerçek klavye/kanca ve Ayarlar'daki dördüncü kısayol kutusu elle denenmedi; yalnız yönlendirme mantığı testli).

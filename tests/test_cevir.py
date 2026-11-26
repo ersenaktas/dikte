@@ -1,3 +1,6 @@
+import queue
+
+from dikte import cevir
 from dikte.cevir import auto_label, run_translation
 from dikte.config import Settings
 from dikte.translate import TranslateError
@@ -67,3 +70,46 @@ def test_auto_label_from_selection_languages():
     assert auto_label(s) == "Otomatik (Türkçe ↔ İngilizce)"
     s.selection_languages = ["de", "fr"]
     assert auto_label(s) == "Otomatik (Almanca ↔ Fransızca)"
+
+
+def test_deliver_without_window_returns_false():
+    assert cevir._inbox is None
+    assert cevir.deliver_to_open_window("x") is False
+
+
+def test_deliver_to_open_window_puts_in_queue():
+    q = queue.Queue()
+    cevir._inbox = q
+    try:
+        assert cevir.deliver_to_open_window("merhaba") is True
+        assert cevir.deliver_to_open_window(None) is True
+    finally:
+        cevir._inbox = None
+    assert q.qsize() == 2
+
+
+def test_drain_inbox_takes_latest_nonblank_and_ignores_raise_only():
+    q = queue.Queue()
+    assert cevir.drain_inbox(q) == (False, None)
+    for item in ("bir", None, "  ", "iki", None):
+        q.put(item)
+    assert cevir.drain_inbox(q) == (True, "iki")
+    q.put(None)
+    assert cevir.drain_inbox(q) == (True, None)
+
+
+def test_bring_to_front_call_order():
+    calls = []
+
+    class Root:
+        def deiconify(self): calls.append("deiconify")
+        def attributes(self, k, v): calls.append((k, v))
+        def lift(self): calls.append("lift")
+        def focus_force(self): calls.append("focus_force")
+        def after(self, ms, fn):
+            calls.append(("after", ms))
+            fn()
+
+    cevir.bring_to_front(Root())
+    assert calls == ["deiconify", ("-topmost", True), "lift", "focus_force",
+                     ("after", 300), ("-topmost", False)]
