@@ -8,15 +8,28 @@ Tepside çalışan hafif dikte + çeviri aracı (Windows 11, Python 3.12). Kısa
 py -3 -m pip install -r requirements.txt
 ```
 
+`requirements.txt` iki şeyi özellikle sabitler:
+
+- `av>=11,<16`: `faster-whisper` 1.2.1, `av` 19 ile `metadata_errors` hatası verir (ses çözülemez).
+- `nvidia-cublas-cu12`, `nvidia-cudnn-cu12<10`: Whisper'ın GPU'da (CUDA) çalışması için. Dikte bu paketlerin DLL klasörlerini kendiliğinden yükleme yoluna ekler; sistem CUDA kurulumu gerekmez. Kurulu değilse Whisper işlemciye (CPU) düşer ve yaklaşık 15 kat yavaşlar.
+
 ## Çalıştırma
 
-`dikte_baslat.cmd` çift tıkla (konsolsuz, `pythonw.exe -m dikte`). Hata ayıklamak için konsollu: `py -3 -m dikte` (isteğe bağlı `--settings yol\settings.json`).
+`dikte_baslat.cmd` çift tıkla (konsolsuz, `pythonw.exe -m dikte`). Hata ayıklamak için konsollu: `py -3 -m dikte` (isteğe bağlı `--settings yol\settings.json`). Kapatmak için tepsi menüsü → **Çıkış**.
 
 Tepsi simgesi: **sarı** model yükleniyor, **mavi** hazır, **kırmızı** kayıt sürüyor.
 
 ## Durum penceresi
 
-Ekranın altında ortada küçük, yarı saydam bir pencere durumu gösterir (yükleniyor, hazır, kayıt, yazıya çevriliyor) ve kayıt sırasında canlı ses seviyesi çubuğu ile geçen süreyi çizer; bildirim metinleri de burada ~4 sn görünür. Odağı almaz, yapıştırma hedefi bozulmaz. Tepsi menüsü → **Pencereyi göster/gizle**. Kaydın tepe seviyesi çok düşükse (sessizlik) ses yazıya çevrilmeden "mikrofon seviyesi çok düşük" denir.
+Ekranın altında küçük, yarı saydam bir pencere durumu gösterir (yükleniyor, hazır, kayıt, yazıya çevriliyor). Kayıt sırasında canlı ses seviyesi çubuğu ve geçen süre çizilir. **Bildirim ve hata mesajları yalnız burada** (~4 sn) görünür; Windows'un sağ taraftaki bildirimleri kullanılmaz.
+
+- **Taşıma:** sol tuşla sürükle.
+- **Büyütme/küçültme:** üstünde fare tekerleği ya da tepsi menüsü → **Pencereyi büyüt / küçült** (%60–%250, adım %10).
+- **Sağ tık:** Ayarlar penceresini açar.
+- **Gizle/göster:** tepsi menüsü → **Pencereyi göster/gizle**. Gizliyken hata mesajlarını göremezsin, `dikte/dikte.log`'a yazılır.
+- Konum ve boyut `dikte/pencere.json` içinde saklanır (git'e girmez).
+- Pencere odağı almamalıdır, yapıştırma hedefi bozulmaz. Açılırken ya da gösterilirken odak bize geçerse önceki pencereye geri verilir.
+- Kaydın tepe seviyesi çok düşükse (sessizlik) ses yazıya çevrilmeden "mikrofon seviyesi çok düşük" denir (Whisper sessizlikte uydurma cümleler üretir).
 
 ## Kısayollar
 
@@ -28,31 +41,48 @@ Basılı tut → konuş → bırak.
 | F9  | Türkçe konuş → İngilizce yapıştırılır |
 | F10 | İngilizce konuş → Türkçe yapıştırılır |
 
-0,4 saniyeden kısa basışlar yok sayılır (`min_record_ms`). Kayıt `max_record_s` (varsayılan 600 sn) sonunda kendiliğinden biter. Model yüklenirken basılan kısayol yok sayılır ve bildirim çıkar.
+0,4 saniyeden kısa basışlar yok sayılır (`min_record_ms`). Kayıt `max_record_s` (varsayılan 600 sn) sonunda kendiliğinden biter. Model yüklenirken basılan kısayol yok sayılır ve pencerede uyarı çıkar.
+
+**Tuş seçerken:** bazı dizüstülerde F1–F7 donanım işlevlerine (ses, parlaklık…) bağlıdır ve Windows'a hiç tuş olayı göndermez, bu yüzden kısayol olarak kullanılamaz. F11 çoğu programda tam ekran yapar. F8–F10 sessiz ve sorunsuz çalıştı.
 
 ## Ayarlar
 
-- Dosya: `dikte/settings.json` (ilk çalıştırmada varsayılanlarla oluşur, git'e girmez). Örnek: `dikte/settings.example.json`.
-- Tepsi menüsü → **Ayarlar…**: kısayollar, ASR modeli (`small`/`medium`/`large-v3`), çeviri sağlayıcı (`api`/`local`), API URL/anahtar/model, yerel yedek. Kaydedince kısayollar yeniden başlatmadan değişir; aynı tuş iki moda atanırsa ayarlar uygulanmaz ve bildirim çıkar.
+- Dosya: `dikte/settings.json` (ilk çalıştırmada varsayılanlarla oluşur, **git'e girmez**, API anahtarı içerir). Örnek: `dikte/settings.example.json`.
+- Tepsi menüsü → **Ayarlar…** ya da durum penceresine sağ tık: kısayollar, ASR modeli (`small`/`medium`/`large-v3`), çeviri sağlayıcı (`api`/`local`), API URL/anahtar/model, yerel yedek.
+- **Kısayol kutuları tuşu yakalar:** kutuya tıkla, tuşa bas (yazma). Kaydedince kısayollar yeniden başlatmadan değişir; aynı tuş iki moda atanırsa ayarlar uygulanmaz ve uyarı çıkar.
 - API anahtarı dosya yerine `DIKTE_API_KEY` ortam değişkeninden de verilebilir.
 - `settings.json` bozuksa uygulama çökmez; varsayılanlarla açılır ve bildirir.
 
 ## Çeviri ve yerel yedek
 
-Çeviri OpenAI uyumlu `/v1/chat/completions` ile yapılır (zaman aşımı 20 sn). Birincil sağlayıcı `api` başarısız olursa (anahtar boş, ağ hatası) ve `fallback_to_local` açıksa yerel sağlayıcı denenir: varsayılan LM Studio `http://127.0.0.1:1234/v1`.
+Çeviri OpenAI uyumlu `/v1/chat/completions` ile yapılır. API zaman aşımı 20 sn, yerel istek 90 sn (yerel model ilk istekte belleğe yüklenirken uzun sürebilir). Birincil sağlayıcı `api` başarısız olursa (anahtar boş, ağ hatası, limit) ve `fallback_to_local` açıksa yerel sağlayıcı denenir. İki hata birlikte bildirilir.
+
+Denenen yapılandırmalar:
+
+- **Groq (API):** `translate_base_url = https://api.groq.com/openai/v1`, `translate_model = qwen/qwen3.8-27b` (2026-11-26'da `/models` listesinden seçildi, kısa cümlelerde 0,3–0,5 sn). Ölçülen ücretsiz katman limiti: günde 1000 istek, dakikada 8000 token. F8 (dikte) API kullanmaz; yalnız F9/F10 her basışta 1 istek yapar.
+- **Ollama (yerel yedek):** `local_base_url = http://127.0.0.1:11434/v1`, `local_model = qwen3-vl:8b`. Ollama sunucusu çalışıyor olmalı.
+- **LM Studio:** `http://127.0.0.1:1234/v1` (port kurulumunuza göre değişebilir).
+
+## GPU ve bellek
+
+Whisper `int8_float16` kipinde çalışır: GPU belleğinde yaklaşık 1,25 GB tutar (`float16`'da yaklaşık 2,2 GB'tı), hız aynıdır (5 sn ses ≈ 0,2 sn). Video üretimi gibi GPU'yu dolduran bir iş sırasında Whisper hata verirse **5 dakika** işlemcide çalışılır (yaklaşık 3 sn yavaş), sonra GPU yeniden denenir. Geçiş `dikte/dikte.log`'a yazılır.
 
 ## Hata davranışı
 
 Metin hiçbir durumda sessizce kaybolmaz:
 
-- Çeviri başarısız → ham transkript **yalnız panoya** konur (yapıştırılmaz), bildirim çıkar.
+- Çeviri başarısız → ham transkript **yalnız panoya** konur (yapıştırılmaz), pencerede uyarı çıkar.
 - Bırakmadan sonra başka pencereye geçildiyse → metin yapıştırılmaz, panoda kalır.
 - Yapıştırma başarısız → metin panoda kalır.
-- Ses algılanamazsa → hiçbir şey yapıştırılmaz, bildirim çıkar.
+- Ses algılanamazsa → hiçbir şey yapıştırılmaz, uyarı çıkar.
+
+## Günlük
+
+`dikte/dikte.log` (git'e girmez): ham transkript (ilk 300 karakter), çeviri süresi, GPU/CPU geçişleri, hatalar. Konsolsuz (`pythonw`) çalışırken hata ayıklamanın tek yolu budur.
 
 ## Model indirme
 
-`faster-whisper` modeli ilk çalıştırmada otomatik indirilir (modele göre ~1–3 GB); bu sırada simge sarıdır ve "Model yükleniyor…" / "Hazır" bildirimleri görünür. CUDA kullanılamazsa (yükleme ya da çıkarım sırasında) CPU'ya düşülür.
+`faster-whisper` modeli ilk çalıştırmada otomatik indirilir (modele göre ~1–3 GB); bu sırada simge sarıdır. CUDA kullanılamazsa (yükleme ya da çıkarım sırasında) CPU'ya düşülür.
 
 ## Kayıt dosyaları
 
@@ -63,6 +93,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 - Yönetici yetkisiyle çalışan pencerelere ve bazı tam ekran oyunlara yapıştırma çalışmaz.
 - `keyboard` kütüphanesi bazı durumlarda yönetici yetkisi isteyebilir.
 - F8/F9/F10 başka uygulamalarda kullanılıyorsa ayarlardan değiştirin.
+- Ücretsiz API limitleri sağlayıcı tarafından değiştirilebilir; yukarıdaki değerler 2026-11-26 ölçümüdür.
 
 ## Testler
 
@@ -70,16 +101,22 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (56 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (65 test).
 
-## Elle doğrulanacak (henüz yapılmadı)
+## Elle doğrulama durumu (2026-11-26)
 
-Aşağıdaki duman testi gerçek mikrofon, global kısayol ve tepsi gerektirdiği için **elle doğrulanacak**; şu ana kadar çalıştırılmadı:
+Gerçek mikrofon, global kısayol ve tepsiyle elle denendi ve çalıştı:
 
-1. Tepside önce sarı, sonra mavi simge; yükleme sürerken F8 yok sayılıp bildirim çıkar; konsol yok (`dikte_baslat.cmd`).
-2. F8 basılıyken simge kırmızı, bırakınca normale döner; metin imleçteki pencereye yapışır.
-3. F8 bırakıldıktan sonra yapıştırma bitmeden pencere değişirse metin yapışmaz, panoda kalır, bildirim çıkar.
-4. API anahtarı boşken F9: önce yerel yedek denenir; o da yoksa ham Türkçe metin yalnız panoda kalır, bildirim çıkar.
-5. Ayarlardan kısayol F8 → F7 yapılıp kaydedilince yeniden başlatmadan F7 çalışır, F8 çalışmaz.
+- F8 dikte, F9 (Türkçe→İngilizce), F10 (İngilizce→Türkçe).
+- Bırakmadan sonra başka pencereye geçince "pencere değişti", metin panoda kalır.
+- Ayarlardan kısayol değiştirme (F8 → F11) yeniden başlatmadan çalıştı, sonra F8'e geri alındı.
+- Tepsiden **Çıkış**: süreç çıkış koduyla (0) kapanır.
+- Durum penceresi: sağ tık → Ayarlar.
 
-**RAM:** henüz ölçülmedi. Görev Yöneticisi'nde `pythonw.exe` boşta ve model yüklüyken ölçülüp buraya yazılacak (spec hedefi < 150 MB; CUDA kütüphaneleri nedeniyle model yüklenince aşılabilir).
+Henüz doğrulanmadı:
+
+- Fare tekerleğiyle büyütme/küçültme (tepsi menüsündeki büyüt/küçült kodla denendi).
+- Durum penceresinin yapıştırma sırasında odağı **hiç** çalmadığı (otomatik ölçümde açılışta çaldığı görüldü ve geri verme eklendi; gerçek F8 kullanımında yeniden denenmeli).
+- GPU dolu iken (video üretimi) CPU'ya düşme ve 5 dk sonra GPU'ya dönüş.
+- `dikte_baslat.cmd` ile konsolsuz başlatmada siyah konsol penceresinin görünmediği.
+- **RAM:** ölçülmedi. Görev Yöneticisi'nde `pythonw.exe` boşta ve model yüklüyken ölçülüp buraya yazılacak (spec hedefi < 150 MB; CUDA kütüphaneleri nedeniyle model yüklenince aşılabilir).
