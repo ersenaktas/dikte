@@ -5,8 +5,10 @@ from dikte.pipeline import Pipeline, Result
 
 
 class FakeRec:
-    def __init__(self, path=None):
+    def __init__(self, path=None, peak=None):
         self.path = path
+        if peak is not None:
+            self.peak = peak
         self.discarded = False
 
     def start(self):
@@ -64,7 +66,7 @@ def test_dictate_mode_pastes_raw_text(tmp_path):
     assert isinstance(res, Result) and res.status == "ok" and res.pasted
     assert calls["paste"] == "Merhaba"
     assert "tr" not in calls
-    assert calls["states"] == ["recording", "idle"]
+    assert calls["states"] == ["recording", "processing", "idle"]
     assert rec.discarded
 
 
@@ -155,3 +157,21 @@ def test_end_async_runs_in_worker_thread(tmp_path):
     t = p.end_async("dictate")
     t.join(timeout=5)
     assert seen["tid"] != main
+
+
+def test_silent_recording_skips_asr(tmp_path):
+    p, calls, rec = _make(tmp_path)
+    rec.peak = 0.005
+    p.begin("dictate")
+    res = p.end("dictate")
+    assert res.status == "empty"
+    assert "asr" not in calls and "paste" not in calls
+    assert "mikrofon seviyesi çok düşük" in calls["notify"][-1]
+    assert rec.discarded and calls["states"] == ["recording", "idle"]
+
+
+def test_audible_peak_goes_to_asr(tmp_path):
+    p, calls, rec = _make(tmp_path)
+    rec.peak = 0.3
+    p.begin("dictate")
+    assert p.end("dictate").status == "ok"

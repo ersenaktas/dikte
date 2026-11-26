@@ -10,6 +10,10 @@ from dikte.config import Settings
 log = logging.getLogger(__name__)
 
 # mod → (ASR giriş dili, çeviri hedef dili)
+# Kaydın tepe değeri bunun altındaysa sessizlik sayılır; ASR'a gönderilmez
+# (Whisper sessizlikte "İzlediğiniz için teşekkürler" gibi cümleler uydurur).
+SILENCE_PEAK = 0.02
+
 MODES = {"dictate": (None, None), "tr_to_en": ("tr", "en"), "en_to_tr": ("en", "tr")}
 
 
@@ -88,6 +92,11 @@ class Pipeline:
     def _process(self, mode: str, wav: Path | None, target: int) -> Result:
         if wav is None:
             return Result("too_short")
+        peak = getattr(self._recorder, "peak", None)
+        if isinstance(peak, (int, float)) and peak < SILENCE_PEAK:
+            self._notify_fn("Ses algılanamadı – mikrofon seviyesi çok düşük")
+            return Result("empty")
+        self._state_fn("processing")
         settings = self._settings_provider()
         language, target_lang = MODES[mode]
         if mode == "dictate" and not settings.language_auto:
