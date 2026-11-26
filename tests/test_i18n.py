@@ -88,3 +88,89 @@ def test_ui_language_normalize_and_default(tmp_path):
     assert load_settings(f).ui_language == "auto"
     f.write_text(json.dumps({"ui_language": "en"}), encoding="utf-8")
     assert load_settings(f).ui_language == "en"
+
+
+# --- Kodda gömülü kalan Türkçe arayüz metni taraması --------------------------------
+
+import ast
+from pathlib import Path
+
+TURKISH = re.compile(r"[çğıöşüÇĞİÖŞÜ]")
+LOG_NAMES = {"log", "logging"}
+# config.LANGUAGES: referans Türkçe adlar (testli) ve çeviri istemi için; arayüz lang.<kod> kullanır
+SKIP_ASSIGNMENTS = {"LANGUAGES"}
+# Bilerek Türkçe kalan sabitler: (dosya, metnin başı)
+ALLOWED = {
+    ("__main__.py", "settings.json yolu"),  # argparse --help (konsol metni)
+}
+
+
+class _Scanner(ast.NodeVisitor):
+    def __init__(self):
+        self.found: list[tuple[int, str]] = []
+
+    def _skip_docstring(self, node):
+        body = getattr(node, "body", [])
+        if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+            body = body[1:]
+        for child in body:
+            self.visit(child)
+        for field in ("decorator_list", "args", "returns"):
+            value = getattr(node, field, None)
+            for child in (value if isinstance(value, list) else [value]):
+                if isinstance(child, ast.AST):
+                    self.visit(child)
+
+    visit_Module = visit_FunctionDef = visit_AsyncFunctionDef = visit_ClassDef = _skip_docstring
+
+    def visit_Call(self, node):
+        func = node.func
+        if isinstance(func, ast.Name) and func.id == "t":
+            return  # t("anahtar", ...) çağrısı: anahtar ve yer tutucular serbest
+        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) \
+                and func.value.id in LOG_NAMES:
+            return  # günlük mesajları yerelleşmez
+        self.generic_visit(node)
+
+    def visit_Assign(self, node):
+        if any(isinstance(tg, ast.Name) and tg.id in SKIP_ASSIGNMENTS for tg in node.targets):
+            return
+        self.generic_visit(node)
+
+    def visit_Dict(self, node):
+        for value in node.values:  # sözlük anahtarları hariç
+            if value is not None:
+                self.visit(value)
+
+    def visit_Constant(self, node):
+        if isinstance(node.value, str) and TURKISH.search(node.value):
+            self.found.append((node.lineno, node.value))
+
+
+def find_turkish_literals(source: str) -> list[tuple[int, str]]:
+    scanner = _Scanner()
+    scanner.visit(ast.parse(source))
+    return scanner.found
+
+
+def test_scanner_flags_literal_and_skips_allowed_places():
+    src = '''"""Modül açıklaması: ğüş."""
+import logging
+log = logging.getLogger(__name__)
+def f(x):
+    """Fonksiyon açıklaması: çok."""
+    log.info("günlük %s", x)
+    d = {"anahtar_ş": 1}
+    ok = t("app.ready")
+    return f"Hata oluştu: {x}"
+'''
+    assert [text for _, text in find_turkish_literals(src)] == ["Hata oluştu: "]
+
+
+def test_no_hardcoded_turkish_ui_strings():
+    leftovers = []
+    for path in sorted((Path(i18n.__file__).parent).glob("*.py")):
+        for line, text in find_turkish_literals(path.read_text(encoding="utf-8")):
+            if not any(path.name == f and text.startswith(p) for f, p in ALLOWED):
+                leftovers.append(f"{path.name}:{line}: {text!r}")
+    assert leftovers == [], "t() dışında Türkçe metin:\n" + "\n".join(leftovers)

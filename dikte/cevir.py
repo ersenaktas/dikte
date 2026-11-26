@@ -5,7 +5,8 @@ import queue
 import threading
 
 from dikte.ayarlar import choice_to_code, code_to_choice, language_choices
-from dikte.config import AUTO, LANGUAGES
+from dikte.config import AUTO, LANGUAGES, language_name
+from dikte.i18n import t
 from dikte.translate import TranslateError
 
 log = logging.getLogger(__name__)
@@ -53,7 +54,7 @@ def drain_inbox(q: "queue.Queue[str | None]") -> tuple[bool, str | None]:
 def auto_label(settings) -> str:
     """Hedef listesinin ilk seçeneği: 'Otomatik (Türkçe ↔ İngilizce)' (selection_languages'tan)."""
     a, b = settings.selection_languages
-    return f"Otomatik ({LANGUAGES.get(a, a)} ↔ {LANGUAGES.get(b, b)})"
+    return t("translator.auto", a=language_name(a), b=language_name(b))
 
 
 def run_translation(text: str, target: str, settings, translate_fn: Callable,
@@ -62,21 +63,21 @@ def run_translation(text: str, target: str, settings, translate_fn: Callable,
     settings) ile iki dilli çeviri; aksi halde translate_fn(text, settings, target)."""
     text = (text or "").strip()
     if not text:
-        return False, "Çevrilecek metin boş"
+        return False, t("translator.empty")
     if target == AUTO and between_fn is not None:
         a, b = settings.selection_languages
         call = lambda: between_fn(text, a, b, settings)  # noqa: E731
     elif target in LANGUAGES:
         call = lambda: translate_fn(text, settings, target)  # noqa: E731
     else:
-        return False, "Hedef dili seçin"
+        return False, t("translator.pick_target")
     try:
         return True, call()
     except TranslateError as exc:
         return False, str(exc)
     except Exception as exc:
         log.exception("Çeviri penceresinde beklenmeyen hata")
-        return False, f"Beklenmeyen hata: {exc}"
+        return False, t("translator.unexpected", error=exc)
 
 
 def open_translate_window(settings_fn: Callable, translate_fn: Callable,
@@ -103,7 +104,7 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
 
     try:
         root = tk.Tk()
-        root.title("Dikte — Metin çevir")
+        root.title(t("translator.title"))
         root.geometry("900x380")
         root.minsize(640, 260)
         closed = threading.Event()
@@ -116,29 +117,29 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
         frm.columnconfigure(1, weight=1, uniform="yan")
         frm.rowconfigure(1, weight=1)
 
-        ttk.Label(frm, text="Metin").grid(row=0, column=0, sticky="w")
+        ttk.Label(frm, text=t("translator.source")).grid(row=0, column=0, sticky="w")
         src = tk.Text(frm, height=8, width=30, wrap="word", undo=True)
         src.grid(row=1, column=0, sticky="nsew", padx=(0, 6), pady=(0, 8))
 
         bar = ttk.Frame(frm)
         bar.grid(row=2, column=0, sticky="we")
-        ttk.Label(bar, text="Hedef dil").pack(side="left")
+        ttk.Label(bar, text=t("translator.target")).pack(side="left")
         auto = auto_label(settings_fn())
         # master şart. Varsayılan hedef Türkçe; "Otomatik" (iki dilli) listede seçenek olarak kalır.
         target_var = tk.StringVar(master=root, value=code_to_choice(DEFAULT_TARGET))
         ttk.Combobox(bar, textvariable=target_var, state="readonly", width=28,
                      values=[auto] + language_choices()).pack(side="left", padx=6)
-        btn = ttk.Button(bar, text="Çevir")
+        btn = ttk.Button(bar, text=t("translator.translate"))
         btn.pack(side="left")
 
         err_var = tk.StringVar(master=root, value="")
         ttk.Label(frm, textvariable=err_var, foreground="#c00", wraplength=820).grid(
             row=3, column=0, columnspan=2, sticky="w", pady=4)
 
-        ttk.Label(frm, text="Çeviri").grid(row=0, column=1, sticky="w", padx=(6, 0))
+        ttk.Label(frm, text=t("translator.result")).grid(row=0, column=1, sticky="w", padx=(6, 0))
         out = tk.Text(frm, height=8, width=30, wrap="word", state="disabled")
         out.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=(0, 8))
-        copy_btn = ttk.Button(frm, text="Kopyala")
+        copy_btn = ttk.Button(frm, text=t("translator.copy"))
         copy_btn.grid(row=2, column=1, sticky="e")
 
         def set_out(text: str) -> None:
@@ -150,7 +151,7 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
         def finish(ok: bool, value: str) -> None:
             if closed.is_set():
                 return
-            btn.configure(state="normal", text="Çevir")
+            btn.configure(state="normal", text=t("translator.translate"))
             if rerun.is_set():
                 rerun.clear()
                 translate()  # eski sonuç gösterilmez; son metinle yeniden
@@ -164,7 +165,7 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
         def translate(event=None):
             text = src.get("1.0", "end").strip()
             if not text:
-                err_var.set("Çevrilecek metin boş")
+                err_var.set(t("translator.empty"))
                 return "break"
             if str(btn["state"]) == "disabled":
                 rerun.set()  # çeviri sürüyor: bitince kutudaki son metinle yeniden çevrilir
@@ -173,7 +174,7 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
             target = AUTO if chosen == auto else choice_to_code(chosen)
             settings = settings_fn()
             err_var.set("")
-            btn.configure(state="disabled", text="Çevriliyor…")
+            btn.configure(state="disabled", text=t("translator.translating"))
 
             def work():
                 result = run_translation(text, target, settings, translate_fn, between_fn)
@@ -193,10 +194,10 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
             try:
                 pyperclip.copy(value)
             except Exception as exc:
-                err_var.set(f"Kopyalanamadı: {exc}")
+                err_var.set(t("translator.copy_failed", error=exc))
                 return
-            copy_btn.configure(text="Kopyalandı")
-            root.after(1500, lambda: None if closed.is_set() else copy_btn.configure(text="Kopyala"))
+            copy_btn.configure(text=t("translator.copied"))
+            root.after(1500, lambda: None if closed.is_set() else copy_btn.configure(text=t("translator.copy")))
 
         def on_close():
             closed.set()
