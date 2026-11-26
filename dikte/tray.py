@@ -1,0 +1,53 @@
+"""Tepsi simgesi: mavi (boşta), kırmızı (kayıt), sarı (model yükleniyor)."""
+from typing import Callable
+import logging
+
+import pystray
+from PIL import Image, ImageDraw
+
+from dikte.config import DEFAULT_HOTKEYS
+
+log = logging.getLogger(__name__)
+
+COLORS = {"idle": (40, 110, 220), "recording": (220, 40, 40), "loading": (230, 190, 30)}
+LABELS = {"dictate": "Dikte", "tr_to_en": "Türkçe→İngilizce", "en_to_tr": "İngilizce→Türkçe"}
+
+
+def _circle(color) -> Image.Image:
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    ImageDraw.Draw(img).ellipse((6, 6, 58, 58), fill=color)
+    return img
+
+
+class TrayHandle:
+    def __init__(self, icon: pystray.Icon):
+        self.icon = icon
+
+    def set_state(self, state: str) -> None:
+        self.icon.icon = _circle(COLORS.get(state, COLORS["idle"]))
+
+    def notify(self, msg: str) -> None:
+        try:
+            self.icon.notify(msg, "Dikte")
+        except Exception:
+            log.exception("Bildirim gösterilemedi: %s", msg)
+
+
+def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None],
+               hotkeys_fn: Callable[[], dict] | None = None) -> TrayHandle:
+    hotkeys_fn = hotkeys_fn or (lambda: DEFAULT_HOTKEYS)
+
+    def info(mode):
+        # Yalnız bilgi satırı; metin güncel kısayolu gösterir.
+        return pystray.MenuItem(
+            lambda item: f"{LABELS[mode]} ({hotkeys_fn().get(mode, '?').upper()})",
+            None, enabled=False)
+
+    menu = pystray.Menu(
+        info("dictate"), info("tr_to_en"), info("en_to_tr"),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem("Ayarlar…", lambda icon, item: on_open_settings()),
+        pystray.MenuItem("Çıkış", lambda icon, item: on_quit()),
+    )
+    icon = pystray.Icon("dikte", _circle(COLORS["idle"]), "Dikte", menu)
+    return TrayHandle(icon)

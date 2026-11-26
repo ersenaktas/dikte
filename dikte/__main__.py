@@ -1,0 +1,109 @@
+"""Giriş noktası: `py -3 -m dikte` (konsolsuz: dikte_baslat.cmd → pythonw)."""
+from pathlib import Path
+import argparse
+import logging
+import threading
+
+from dikte.config import DEFAULT_SETTINGS_PATH, Settings, load_settings, save_settings
+
+log = logging.getLogger("dikte")
+
+
+def validate_hotkeys(hk: dict) -> str | None:
+    seen: dict[str, str] = {}
+    for mode, key in hk.items():
+        k = (key or "").strip().lower()
+        if not k:
+            return f"'{mode}' için kısayol boş"
+        if k in seen:
+            return f"'{k}' tuşu hem '{seen[k]}' hem '{mode}' için atanmış"
+        seen[k] = mode
+    return None
+
+
+def _run(settings_path: Path) -> int:
+    # Donanım/arayüz modülleri yalnız gerçek çalıştırmada yüklenir.
+    from dikte import asr, paste
+    from dikte.hotkeys import HotkeyListener
+    from dikte.pipeline import Pipeline
+    from dikte.recorder import Recorder
+    from dikte.translate import translate_with_fallback
+    from dikte.tray import build_icon
+
+    if not settings_path.exists():
+        save_settings(Settings(), settings_path)  # bozuk dosyanın üzerine asla yazılmaz
+    box = {"s": load_settings(settings_path)}
+
+    def current() -> Settings:
+        return box["s"]
+
+    ready = threading.Event()
+
+    def open_settings():
+        tray.notify("Ayarlar penceresi yakında")
+
+    def quit_app():
+        listener.stop()
+        tray.icon.stop()
+
+    tray = build_icon(open_settings, quit_app, hotkeys_fn=lambda: current().hotkeys)
+    pipeline = Pipeline(
+        settings_provider=current,
+        recorder_factory=lambda: Recorder(current().output_dir, current().min_record_ms,
+                                          current().max_record_s),
+        transcribe_fn=lambda wav, language: asr.transcribe(
+            wav, current().asr_model, current().asr_device, language),
+        translate_fn=lambda text, target_lang: translate_with_fallback(
+            text, current(), target_lang),
+        paste_fn=paste.paste_text,
+        copy_fn=paste.copy_only,
+        window_fn=paste.foreground_window,
+        notify_fn=tray.notify,
+        state_fn=tray.set_state,
+    )
+
+    def on_start(mode: str) -> None:
+        if not ready.is_set():
+            tray.notify("Model yükleniyor, birazdan deneyin")
+            return
+        pipeline.begin(mode)
+
+    listener = HotkeyListener(current().hotkeys, on_start=on_start, on_end=pipeline.end_async)
+
+    def warm_up():
+        s = current()
+        tray.notify("Model yükleniyor…")
+        asr.preload(s.asr_model, s.asr_device)
+        ready.set()
+        tray.set_state("idle")
+        tray.notify("Hazır")
+
+    def setup(icon):
+        icon.visible = True
+        s = current()
+        if s.load_error:
+            tray.notify(f"{s.load_error} — varsayılan ayarlar kullanılıyor")
+        err = validate_hotkeys(s.hotkeys)
+        if err:
+            tray.notify(f"Kısayol hatası: {err}")
+        listener.start()
+        threading.Thread(target=warm_up, daemon=True).start()
+
+    tray.set_state("loading")
+    try:
+        tray.icon.run(setup=setup)
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="dikte")
+    parser.add_argument("--settings", type=Path, default=DEFAULT_SETTINGS_PATH,
+                        help="settings.json yolu (varsayılan: paket dizini)")
+    args = parser.parse_args(argv)
+    return _run(args.settings)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
