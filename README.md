@@ -81,6 +81,12 @@ Denenen yapılandırmalar:
 - **Ollama (yerel yedek):** `local_base_url = http://127.0.0.1:11434/v1`, `local_model = qwen3-vl:8b`. Ollama sunucusu çalışıyor olmalı.
 - **LM Studio:** `http://127.0.0.1:1234/v1` (port kurulumunuza göre değişebilir).
 
+## Metin çevirme penceresi
+
+Tepsi menüsü → **Metin çevir…**: üstteki kutuya metni yapıştır, **hedef dili** seç (varsayılan İngilizce; kaynak dili model kendisi algılar), **Çevir**'e bas (ya da Ctrl+Enter). Çeviri altta salt-okunur kutuda çıkar; **Kopyala** panoya alır. Aynı anda tek pencere açılır, normal bir pencere olduğu için odak alır.
+
+F9/F10 ile aynı sağlayıcı ve ayarlar kullanılır: önce `translate_provider` (API), başarısız olursa ve `fallback_to_local` açıksa yerel model. Çeviri arka planda çalışır (API 20 sn, yerel 90 sn zaman aşımı), sürerken düğme "Çevriliyor…" olur. Hata pencerenin içinde kırmızı yazıyla görünür. Ücretsiz API günlük limitine (bkz. yukarı) bu pencere de sayılır.
+
 ## GPU ve bellek
 
 Whisper `int8_float16` kipinde çalışır: GPU belleğinde yaklaşık 1,25 GB tutar (`float16`'da yaklaşık 2,2 GB'tı), hız aynıdır (5 sn ses ≈ 0,2 sn). Video üretimi gibi GPU'yu dolduran bir iş sırasında Whisper hata verirse **5 dakika** işlemcide çalışılır (yaklaşık 3 sn yavaş), sonra GPU yeniden denenir. Geçiş `dikte/dikte.log`'a yazılır.
@@ -119,7 +125,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (89 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (94 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 
@@ -132,6 +138,8 @@ Gerçek mikrofon, global kısayol ve tepsiyle elle denendi ve çalıştı:
 - Durum penceresi: sağ tık → Ayarlar.
 
 Henüz doğrulanmadı:
+
+- Metin çevirme penceresi (GUI elle denenmedi; yalnız `run_translation` mantığı testli: pencere açılışı, Ctrl+Enter, thread'den sonuç aktarımı, Kopyala düğmesi, kapatırken devam eden çeviri).
 
 - Ayarlar penceresindeki dil kutuları (GUI elle denenmedi; yalnız saf mantık testli; `auto` seçeneği ve gerçek Whisper'la kısıtsız algılama da denenmedi).
 - Fare tekerleğiyle büyütme/küçültme (tepsi menüsündeki büyüt/küçült kodla denendi).
