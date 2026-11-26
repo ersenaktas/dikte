@@ -10,7 +10,8 @@ DEFAULT_HOTKEYS = {"dictate": "f8", "tr_to_en": "f9", "en_to_tr": "f10",
 DEFAULT_DICTATE_LANGUAGES = ["tr", "en"]
 DEFAULT_SELECTION_LANGUAGES = ["tr", "en"]
 DEFAULT_TRANSLATE_MODES = {"tr_to_en": ["tr", "en"], "en_to_tr": ["en", "tr"]}
-# Desteklenen diller: ISO kodu → Türkçe ad (ayarlar penceresi ve tepsi menüsü bunu kullanır)
+# Desteklenen diller: ISO kodu → Türkçe ad (kod kümesi + çeviri istemi). Arayüzde gösterilen ad
+# dil paketinden gelir: language_name(kod) → lang.<kod>.
 LANGUAGES = {
     "tr": "Türkçe", "en": "İngilizce", "de": "Almanca", "fr": "Fransızca",
     "es": "İspanyolca", "it": "İtalyanca", "pt": "Portekizce", "ru": "Rusça",
@@ -19,8 +20,7 @@ LANGUAGES = {
 }
 # "Otomatik": Whisper tüm dillerle kendisi algılar. Dikte dili ve çeviri kaynağı olabilir;
 # hedef dil olamaz. Bilerek LANGUAGES'a eklenmedi (hedef seçeneklerinde çıkmasın).
-AUTO = "auto"
-AUTO_NAME = "Otomatik"
+AUTO = "auto"  # arayüzdeki adı: language_name(AUTO)
 DEFAULT_SETTINGS_PATH = Path(__file__).resolve().parent / "settings.json"
 
 

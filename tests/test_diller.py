@@ -58,3 +58,22 @@ def test_validate_selection_pair():
     assert v("tr", "tr") is not None
     assert v("auto", "en") is not None
     assert v("tr", "") is not None
+
+
+def test_ui_language_choices_auto_first_and_native_names():
+    from dikte.ayarlar import ui_language_choices
+    from dikte.i18n import set_language
+    choices = ui_language_choices()
+    assert list(choices)[0] == "auto" and choices["auto"] == "Otomatik"
+    assert choices["tr"] == "Türkçe" and choices["en"] == "English"
+    set_language("en")
+    assert ui_language_choices()["auto"] == "Auto" and ui_language_choices()["tr"] == "Türkçe"
+
+
+def test_language_choices_follow_ui_language():
+    from dikte.i18n import set_language
+    set_language("en")
+    assert code_to_choice("de") == "de – German"
+    assert language_choices(with_auto=True)[0] == "auto – Auto"
+    assert choice_to_code("de – German") == "de"
+    assert mode_label("tr_to_en", Settings()) == "Turkish→English"

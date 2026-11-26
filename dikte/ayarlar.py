@@ -5,7 +5,8 @@ import logging
 import os
 import threading
 
-from dikte.config import AUTO, AUTO_NAME, LANGUAGES, load_settings, save_settings
+from dikte.config import AUTO, LANGUAGES, language_name, load_settings, save_settings
+from dikte.i18n import available_languages, t
 
 log = logging.getLogger(__name__)
 
@@ -36,8 +37,8 @@ def _capture_key(event, var) -> str | None:
 
 def language_choices(with_auto: bool = False) -> list[str]:
     """Açılır liste değerleri: 'tr – Türkçe'; with_auto ile başa 'auto – Otomatik' (yalnız kaynak dil)."""
-    choices = [f"{code} – {name}" for code, name in LANGUAGES.items()]
-    return [f"{AUTO} – {AUTO_NAME}"] + choices if with_auto else choices
+    choices = [f"{code} – {language_name(code)}" for code in LANGUAGES]
+    return [f"{AUTO} – {language_name(AUTO)}"] + choices if with_auto else choices
 
 
 def choice_to_code(choice: str) -> str:
@@ -46,9 +47,9 @@ def choice_to_code(choice: str) -> str:
 
 
 def code_to_choice(code: str) -> str:
-    if code == AUTO:
-        return f"{AUTO} – {AUTO_NAME}"
-    return f"{code} – {LANGUAGES[code]}" if code in LANGUAGES else code
+    if code == AUTO or code in LANGUAGES:
+        return f"{code} – {language_name(code)}"
+    return code
 
 
 def parse_language_list(text: str) -> list[str] | None:
@@ -71,19 +72,24 @@ def parse_language_list(text: str) -> list[str] | None:
 def validate_pair(source: str, target: str, label: str) -> str | None:
     """Çeviri çifti hata iletisi; geçerliyse None."""
     if (source != AUTO and source not in LANGUAGES) or target not in LANGUAGES:
-        return f"{label}: dil seçin"
+        return t("settings.error.pick_language", label=label)
     if source == target:
-        return f"{label}: konuşulan ve çevrilecek dil aynı olamaz"
+        return t("settings.error.same_language", label=label)
     return None
 
 
 def validate_selection_pair(a: str, b: str) -> str | None:
     """Seçim çevirisi çifti hata iletisi (auto yok, iki dil farklı); geçerliyse None."""
     if a not in LANGUAGES or b not in LANGUAGES:
-        return "Seçim çevirisi: iki dil seçin"
+        return t("settings.error.selection_pick")
     if a == b:
-        return "Seçim çevirisi: iki dil aynı olamaz"
+        return t("settings.error.selection_same")
     return None
+
+
+def ui_language_choices() -> dict[str, str]:
+    """Arayüz dili listesi: kod → gösterilen ad ("auto" başta, diller kendi dillerindeki adla)."""
+    return {AUTO: language_name(AUTO), **available_languages()}
 
 
 def open_settings_window(settings_path: Path, on_saved: Callable[[], None]) -> None:
@@ -103,7 +109,7 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
         shown_key = "" if env_key and s.translate_api_key == env_key else s.translate_api_key
 
         root = tk.Tk()
-        root.title("Dikte — Ayarlar")
+        root.title(t("settings.title"))
         root.resizable(False, False)
         root.bind_all("<KeyPress>", lambda e: log.info(
             "Ayarlar penceresinde tuş: keysym=%s widget=%s", e.keysym, e.widget), add="+")
@@ -123,19 +129,19 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
             return var, add_widget
 
         hk_vars = {}
-        for mode, label in (("dictate", "Dikte"), ("tr_to_en", "Türkçe → İngilizce"),
-                            ("en_to_tr", "İngilizce → Türkçe"),
-                            ("translate_window", "Metin çevir")):
+        for mode in ("dictate", "tr_to_en", "en_to_tr", "translate_window"):
+            label = t(f"settings.hotkey.{mode}")
             var, w = entry(s.hotkeys.get(mode, ""))
             hk_vars[mode] = var
             w.bind("<KeyPress>", lambda e, v=var: _capture_key(e, v))  # kutuya tıkla, tuşa bas
-            add(f"Kısayol: {label}", w)
+            add(t("settings.hotkey", label=label), w)
 
         dl_var, w = entry(", ".join(s.dictate_languages))
-        add("Dikte dilleri (örn. tr,en ya da auto)", w)
+        add(t("settings.dictate_languages"), w)
 
         pair_vars = {}
-        for mode, label in (("tr_to_en", "F9 çeviri"), ("en_to_tr", "F10 çeviri")):
+        for mode in ("tr_to_en", "en_to_tr"):
+            label = t(f"settings.pair.{mode}")
             src, dst = s.translate_modes[mode]
             sv = tk.StringVar(root, value=code_to_choice(src))
             dv = tk.StringVar(root, value=code_to_choice(dst))
@@ -146,7 +152,7 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
             ttk.Label(box, text=" → ").pack(side="left")
             ttk.Combobox(box, textvariable=dv, state="readonly", width=16,
                          values=language_choices()).pack(side="left")
-            add(f"{label} (konuşulan → çevrilecek)", box)
+            add(t("settings.pair", label=label), box)
 
         sel_a, sel_b = s.selection_languages
         sel_a_var = tk.StringVar(root, value=code_to_choice(sel_a))
@@ -157,7 +163,7 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
         ttk.Label(sel_box, text=" ⇄ ").pack(side="left")
         ttk.Combobox(sel_box, textvariable=sel_b_var, state="readonly", width=16,
                      values=language_choices()).pack(side="left")
-        add("Seçim çevirisi dilleri (Metin çevir tuşu)", sel_box)
+        add(t("settings.selection_languages"), sel_box)
 
         msg_var = tk.StringVar(root, value="")
         ttk.Label(frm, textvariable=msg_var, foreground="#c00").grid(
@@ -165,33 +171,41 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
         row += 1
 
         model_var = tk.StringVar(root, value=s.asr_model)
-        add("ASR modeli", ttk.Combobox(frm, textvariable=model_var, state="readonly",
+        add(t("settings.asr_model"), ttk.Combobox(frm, textvariable=model_var, state="readonly",
                                       values=("small", "medium", "large-v3")))
 
         provider_var = tk.StringVar(root, value=s.translate_provider)
         radios = ttk.Frame(frm)
         ttk.Radiobutton(radios, text="API", value="api", variable=provider_var).pack(side="left")
-        ttk.Radiobutton(radios, text="Yerel", value="local", variable=provider_var).pack(side="left")
-        add("Çeviri sağlayıcı", radios)
+        ttk.Radiobutton(radios, text=t("settings.provider.local"), value="local", variable=provider_var).pack(side="left")
+        add(t("settings.provider"), radios)
 
         base_var, w = entry(s.translate_base_url)
-        add("API base URL", w)
+        add(t("settings.api_url"), w)
         key_var, w = entry(shown_key, show="*")
-        add("API anahtarı", w)
+        add(t("settings.api_key"), w)
         tmodel_var, w = entry(s.translate_model)
-        add("API modeli", w)
+        add(t("settings.api_model"), w)
 
         fallback_var = tk.BooleanVar(root, value=s.fallback_to_local)
-        add("", ttk.Checkbutton(frm, text="API başarısızsa yerele düş", variable=fallback_var))
+        add("", ttk.Checkbutton(frm, text=t("settings.fallback"), variable=fallback_var))
         local_url_var, w = entry(s.local_base_url)
-        add("Yerel base URL", w)
+        add(t("settings.local_url"), w)
         local_model_var, w = entry(s.local_model)
-        add("Yerel model", w)
+        add(t("settings.local_model"), w)
+
+        ui_langs = ui_language_choices()
+        ui_lang_var = tk.StringVar(root, value=ui_langs.get(s.ui_language, ui_langs[AUTO]))
+        add(t("settings.ui_language"), ttk.Combobox(frm, textvariable=ui_lang_var,
+                                                    state="readonly", values=list(ui_langs.values())))
+        ttk.Label(frm, text=t("settings.ui_language_note"), foreground="#666").grid(
+            row=row, column=1, sticky="w")
+        row += 1
 
         def save():
             dictate_langs = parse_language_list(dl_var.get())
             if dictate_langs is None:
-                msg_var.set("Dikte dilleri: geçerli kodlar girin (örn. tr,en ya da yalnız auto)")
+                msg_var.set(t("settings.error.dictate_languages"))
                 return
             modes = {}
             for mode, (sv, dv, label) in pair_vars.items():
@@ -219,11 +233,12 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
             new.fallback_to_local = bool(fallback_var.get())
             new.local_base_url = local_url_var.get().strip()
             new.local_model = local_model_var.get().strip()
+            new.ui_language = next((c for c, n in ui_langs.items() if n == ui_lang_var.get()), AUTO)
             save_settings(new, settings_path)
             root.destroy()
             on_saved()
 
-        ttk.Button(frm, text="Kaydet", command=save).grid(row=row, column=1, sticky="e", pady=(8, 0))
+        ttk.Button(frm, text=t("settings.save"), command=save).grid(row=row, column=1, sticky="e", pady=(8, 0))
         root.mainloop()
     finally:
         _window_open.release()
