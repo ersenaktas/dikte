@@ -1,0 +1,20 @@
+{
+  "hotkeys": {
+    "dictate": "f8",
+    "tr_to_en": "f9",
+    "en_to_tr": "f10"
+  },
+  "asr_model": "medium",
+  "asr_device": "auto",
+  "min_record_ms": 400,
+  "max_record_s": 600,
+  "translate_provider": "api",
+  "translate_base_url": "https://api.openai.com/v1",
+  "translate_api_key": "",
+  "translate_model": "gpt-4o-mini",
+  "fallback_to_local": true,
+  "local_base_url": "http://127.0.0.1:1234/v1",
+  "local_model": "",
+  "language_auto": true,
+  "output_dir": "kayitlar"
+}
