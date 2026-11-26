@@ -82,3 +82,20 @@ def test_fallback_both_fail_raises_first_error(monkeypatch):
     with pytest.raises(tr.TranslateError) as ei:
         tr.translate_with_fallback("Merhaba", s, "en")
     assert "anahtar" in str(ei.value).lower()
+
+
+def test_translate_between_prompt_and_fallback(monkeypatch):
+    bodies = []
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        bodies.append(json["messages"][0]["content"])
+        if "openai" in url:
+            raise OSError("api kapalı")
+        return _ok("Hello")
+
+    monkeypatch.setattr(tr.requests, "post", fake_post)
+    s = Settings(translate_api_key="k")
+    assert tr.translate_between("Merhaba", "tr", "en", s) == "Hello"
+    assert len(bodies) == 2  # API → yerel yedek
+    assert "(tr)" in bodies[0] and "(en)" in bodies[0] and "otherwise" in bodies[0]
+    assert bodies[0] == bodies[1]

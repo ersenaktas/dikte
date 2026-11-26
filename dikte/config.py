@@ -6,6 +6,7 @@ import os
 DEFAULT_HOTKEYS = {"dictate": "f8", "tr_to_en": "f9", "en_to_tr": "f10",
                    "translate_window": "f7"}
 DEFAULT_DICTATE_LANGUAGES = ["tr", "en"]
+DEFAULT_SELECTION_LANGUAGES = ["tr", "en"]
 DEFAULT_TRANSLATE_MODES = {"tr_to_en": ["tr", "en"], "en_to_tr": ["en", "tr"]}
 # Desteklenen diller: ISO kodu → Türkçe ad (ayarlar penceresi ve tepsi menüsü bunu kullanır)
 LANGUAGES = {
@@ -39,6 +40,8 @@ class Settings:
     dictate_languages: list[str] = field(default_factory=lambda: list(DEFAULT_DICTATE_LANGUAGES))
     translate_modes: dict[str, list[str]] = field(
         default_factory=lambda: {m: list(p) for m, p in DEFAULT_TRANSLATE_MODES.items()})
+    selection_languages: list[str] = field(
+        default_factory=lambda: list(DEFAULT_SELECTION_LANGUAGES))
     output_dir: Path = Path("kayitlar")
     load_error: str | None = field(default=None, repr=False)
 
@@ -55,6 +58,15 @@ def normalize_dictate_languages(value) -> list[str]:
         if code in LANGUAGES and code not in langs:
             langs.append(code)
     return langs or list(DEFAULT_DICTATE_LANGUAGES)
+
+
+def normalize_selection_languages(value) -> list[str]:
+    """Seçim çevirisi çifti [A, B]: iki farklı, desteklenen dil (auto olamaz). Aksi halde varsayılan."""
+    if isinstance(value, (list, tuple)) and len(value) == 2 and all(isinstance(c, str) for c in value):
+        a, b = value[0].strip().lower(), value[1].strip().lower()
+        if a in LANGUAGES and b in LANGUAGES and a != b:
+            return [a, b]
+    return list(DEFAULT_SELECTION_LANGUAGES)
 
 
 def normalize_translate_modes(value) -> dict[str, list[str]]:
@@ -87,6 +99,7 @@ def load_settings(path: Path | None = None) -> Settings:
     s = Settings(hotkeys=hotkeys, **{k: v for k, v in data.items() if k in known})
     s.dictate_languages = normalize_dictate_languages(s.dictate_languages)
     s.translate_modes = normalize_translate_modes(s.translate_modes)
+    s.selection_languages = normalize_selection_languages(s.selection_languages)
     s.output_dir = Path(s.output_dir)
     if not s.output_dir.is_absolute():
         s.output_dir = path.parent / s.output_dir

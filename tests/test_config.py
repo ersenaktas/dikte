@@ -120,3 +120,15 @@ def test_auto_dictate_and_source_normalization():
     assert modes["tr_to_en"] == ["auto", "en"]          # auto kaynak geçerli
     assert modes["en_to_tr"] == ["en", "tr"]            # auto hedef geçersiz → varsayılan
     assert nm({"tr_to_en": ["auto", "auto"]})["tr_to_en"] == ["tr", "en"]
+
+
+def test_selection_languages_default_roundtrip_and_invalid(tmp_path):
+    from dikte.config import normalize_selection_languages as nsl
+    assert load_settings(tmp_path / "yok.json").selection_languages == ["tr", "en"]
+    s = load_settings(tmp_path / "yok.json")
+    s.selection_languages = ["de", "tr"]
+    save_settings(s, tmp_path / "s.json")
+    assert load_settings(tmp_path / "s.json").selection_languages == ["de", "tr"]
+    for bad in (["tr", "tr"], ["auto", "en"], ["tr"], "tr,en", ["zz", "en"], [1, 2], None):
+        assert nsl(bad) == ["tr", "en"]
+    assert nsl([" DE ", "En"]) == ["de", "en"]
