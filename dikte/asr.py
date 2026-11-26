@@ -10,6 +10,18 @@ _lock = threading.Lock()
 _force_cpu: set[tuple[str, str]] = set()  # CUDA hatası alan (model, device) çiftleri
 
 
+def _add_cuda_dll_dirs() -> None:
+    """pip ile kurulan nvidia-* paketlerinin DLL klasörlerini yükleme yoluna ekler."""
+    import os
+    import site
+    for base in site.getsitepackages() + [site.getusersitepackages()]:
+        nvidia = Path(base) / "nvidia"
+        for bin_dir in nvidia.glob("*/bin") if nvidia.is_dir() else []:
+            os.environ["PATH"] = str(bin_dir) + os.pathsep + os.environ.get("PATH", "")
+            if hasattr(os, "add_dll_directory"):
+                os.add_dll_directory(str(bin_dir))
+
+
 def _compute_type(device: str) -> str:
     if device == "cpu":
         return "int8"
@@ -23,6 +35,7 @@ def _get_model(model: str, device: str):
     with _lock:
         key = (model, device)
         if key not in _models:
+            _add_cuda_dll_dirs()
             from faster_whisper import WhisperModel
             _models[key] = WhisperModel(model, device=device, compute_type=_compute_type(device))
         return _models[key]

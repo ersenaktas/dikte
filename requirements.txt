@@ -8,3 +8,5 @@ requests>=2.32.0
 numpy>=1.26
 pytest>=8.0
 av>=11,<16
+nvidia-cublas-cu12
+nvidia-cudnn-cu12<10
