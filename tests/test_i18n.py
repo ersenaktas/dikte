@@ -114,6 +114,10 @@ SKIP_ASSIGNMENTS = {"LANGUAGES"}
 ALLOWED = {
     ("__main__.py", "settings.json yolu"),  # argparse --help (konsol metni)
 }
+# Tümüyle muaf dosyalar. kurulum.py: kur.bat'in konsolunda çalışan kurulum adımları; arayüz
+# dil paketini (dikte.i18n) bilerek kullanmaz ve kendi iki dilli MESSAGES sözlüğünü taşır
+# (tr/en anahtar eşitliği test_kurulum'da denetlenir). Metinleri aksanlı Türkçedir.
+ALLOWED_FILES = {"kurulum.py"}
 
 
 class _Scanner(ast.NodeVisitor):
@@ -181,6 +185,8 @@ def f(x):
 def test_no_hardcoded_turkish_ui_strings():
     leftovers = []
     for path in sorted((Path(i18n.__file__).parent).glob("*.py")):
+        if path.name in ALLOWED_FILES:
+            continue
         for line, text in find_turkish_literals(path.read_text(encoding="utf-8")):
             if not any(path.name == f and text.startswith(p) for f, p in ALLOWED):
                 leftovers.append(f"{path.name}:{line}: {text!r}")

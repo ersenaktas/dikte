@@ -1,6 +1,10 @@
 """kur.bat'in çağırdığı kurulum mantığı: model seçimi, indirmeler, ilk ayar, masaüstü kısayolu.
 
 Bağımsız kalır: dikte.i18n kullanmaz; yalnız burada iki dilli MESSAGES vardır.
+
+Konsol metinleri aksanlı Türkçedir. Python 3.6+ Windows konsoluna WriteConsoleW (UTF-16)
+ile yazdığı için kod sayfasından bağımsız doğru görünür; kur.bat ayrıca `chcp 65001`
+ile konsolu UTF-8 yapar, böylece çıktı yönlendirilse/borulansa da bozulmaz.
 """
 from pathlib import Path
 import argparse
@@ -12,30 +16,30 @@ SHORTCUT_NAME = "Dikte"
 
 MESSAGES = {
     "tr": {
-        "gpu_found": "NVIDIA ekran karti bulundu: Whisper 'medium' modeli secildi.",
-        "gpu_missing": "NVIDIA ekran karti yok: islemcide hizli olmasi icin 'small' modeli secildi.",
-        "settings_written": "Ayarlar yazildi: {path}",
+        "gpu_found": "NVIDIA ekran kartı bulundu: Whisper 'medium' modeli seçildi.",
+        "gpu_missing": "NVIDIA ekran kartı yok: işlemcide hızlı olması için 'small' modeli seçildi.",
+        "settings_written": "Ayarlar yazıldı: {path}",
         "settings_kept": "Mevcut ayarlar korundu: {path}",
-        "whisper_start": "Whisper '{model}' modeli indiriliyor (1-3 GB surebilir, bekleyin)...",
-        "whisper_done": "Whisper modeli hazir.",
-        "whisper_fail": "Whisper modeli indirilemedi ({error}). Uygulama ilk acilista yeniden dener.",
-        "whisper_skip": "Whisper indirmesi atlandi (uygulama ilk acilista indirir).",
-        "ask_offline": "Cevrimdisi ceviri modeli (~650 MB, internet/API anahtari olmadan ceviri icin) "
+        "whisper_start": "Whisper '{model}' modeli indiriliyor (1-3 GB sürebilir, bekleyin)...",
+        "whisper_done": "Whisper modeli hazır.",
+        "whisper_fail": "Whisper modeli indirilemedi ({error}). Uygulama ilk açılışta yeniden dener.",
+        "whisper_skip": "Whisper indirmesi atlandı (uygulama ilk açılışta indirir).",
+        "ask_offline": "Çevrimdışı çeviri modeli (~650 MB, internet/API anahtarı olmadan çeviri için) "
                        "indirilsin mi? [E/H] ",
-        "offline_license": "Not: model CC-BY-NC-4.0 lisanslidir (ticari kullanim yok).",
-        "offline_start": "Cevrimdisi ceviri modeli indiriliyor...",
-        "offline_done": "Cevrimdisi ceviri modeli hazir.",
-        "offline_have": "Cevrimdisi ceviri modeli zaten kurulu.",
-        "offline_declined": "Cevrimdisi model indirilmedi. Sonra Ayarlar'dan indirebilirsiniz.",
-        "offline_fail": "Cevrimdisi model indirilemedi ({error}). Sonra Ayarlar'dan indirebilirsiniz.",
-        "shortcut_done": "Masaustu kisayolu olusturuldu: {name}",
-        "shortcut_fail": "Masaustu kisayolu olusturulamadi ({error}). dikte_baslat.cmd'ye cift tiklayabilirsiniz.",
+        "offline_license": "Not: model CC-BY-NC-4.0 lisanslıdır (ticari kullanım yok).",
+        "offline_start": "Çevrimdışı çeviri modeli indiriliyor...",
+        "offline_done": "Çevrimdışı çeviri modeli hazır.",
+        "offline_have": "Çevrimdışı çeviri modeli zaten kurulu.",
+        "offline_declined": "Çevrimdışı model indirilmedi. Sonra Ayarlar'dan indirebilirsiniz.",
+        "offline_fail": "Çevrimdışı model indirilemedi ({error}). Sonra Ayarlar'dan indirebilirsiniz.",
+        "shortcut_done": "Masaüstü kısayolu oluşturuldu: {name}",
+        "shortcut_fail": "Masaüstü kısayolu oluşturulamadı ({error}). dikte_baslat.cmd'ye çift tıklayabilirsiniz.",
         "step": "[{i}/{n}] {title}",
-        "s_model": "Model secimi",
-        "s_settings": "Ilk ayarlar",
-        "s_whisper": "Konusma tanima modeli",
-        "s_offline": "Cevrimdisi ceviri modeli",
-        "s_shortcut": "Masaustu kisayolu",
+        "s_model": "Model seçimi",
+        "s_settings": "İlk ayarlar",
+        "s_whisper": "Konuşma tanıma modeli",
+        "s_offline": "Çevrimdışı çeviri modeli",
+        "s_shortcut": "Masaüstü kısayolu",
     },
     "en": {
         "gpu_found": "NVIDIA GPU found: Whisper 'medium' model selected.",
@@ -93,7 +97,7 @@ def has_nvidia_gpu(run=_run) -> bool:
 
 
 def choose_asr_model(has_gpu: bool) -> str:
-    return "medium" if has_gpu else "small"  # islemcide medium cok yavas
+    return "medium" if has_gpu else "small"  # işlemcide medium çok yavaş
 
 
 def write_initial_settings(settings_path, asr_model: str) -> bool:
@@ -190,10 +194,10 @@ def _ask_console(prompt: str) -> bool:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="dikte.kurulum", description="Dikte kurulum adimlari")
+    parser = argparse.ArgumentParser(prog="dikte.kurulum", description="Dikte kurulum adımları")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--yes-offline", action="store_true", help="cevrimdisi modeli sormadan indir")
-    group.add_argument("--no-offline", action="store_true", help="cevrimdisi modeli sormadan atla")
+    group.add_argument("--yes-offline", action="store_true", help="çevrimdışı modeli sormadan indir")
+    group.add_argument("--no-offline", action="store_true", help="çevrimdışı modeli sormadan atla")
     parser.add_argument("--skip-model-download", action="store_true", help="Whisper indirmesini atla")
     args = parser.parse_args(argv)
 
