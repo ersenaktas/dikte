@@ -44,7 +44,8 @@ def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None]
                hotkeys_fn: Callable[[], dict] | None = None,
                settings_fn: Callable[[], Settings] | None = None,
                on_toggle_window: Callable[[], None] | None = None,
-               on_resize: Callable[[int], None] | None = None) -> TrayHandle:
+               on_resize: Callable[[int], None] | None = None,
+               on_translate_window: Callable[[], None] | None = None) -> TrayHandle:
     hotkeys_fn = hotkeys_fn or (lambda: DEFAULT_HOTKEYS)
 
     def info(mode):
@@ -61,6 +62,8 @@ def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None]
         *([pystray.MenuItem("Pencereyi büyüt", lambda icon, item: on_resize(1)),
            pystray.MenuItem("Pencereyi küçült", lambda icon, item: on_resize(-1))]
           if on_resize else []),
+        *([pystray.MenuItem("Metin çevir…", lambda icon, item: on_translate_window())]
+          if on_translate_window else []),
         pystray.MenuItem("Ayarlar…", lambda icon, item: on_open_settings()),
         pystray.MenuItem("Çıkış", lambda icon, item: on_quit()),
     )

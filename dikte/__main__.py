@@ -54,6 +54,7 @@ def _run(settings_path: Path) -> int:
     from dikte import asr, paste
     from dikte.arayuz import Arayuz
     from dikte.ayarlar import open_settings_window
+    from dikte.cevir import open_translate_window
     from dikte.hotkeys import HotkeyListener
     from dikte.pipeline import Pipeline
     from dikte.recorder import Recorder
@@ -100,7 +101,9 @@ def _run(settings_path: Path) -> int:
 
     tray = build_icon(open_settings, quit_app, hotkeys_fn=lambda: current().hotkeys,
                       settings_fn=current,
-                       on_toggle_window=arayuz.toggle, on_resize=arayuz.resize)
+                       on_toggle_window=arayuz.toggle, on_resize=arayuz.resize,
+                       on_translate_window=lambda: open_translate_window(
+                           current, translate_with_fallback))
     pipeline = Pipeline(
         settings_provider=current,
         recorder_factory=lambda: Recorder(current().output_dir, current().min_record_ms,
