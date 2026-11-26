@@ -1,10 +1,13 @@
 """tkinter ayarlar penceresi. Ayrı thread'de açılır, tepsi döngüsünü bloklamaz."""
 from pathlib import Path
 from typing import Callable
+import logging
 import os
 import threading
 
 from dikte.config import load_settings, save_settings
+
+log = logging.getLogger(__name__)
 
 _window_open = threading.Lock()  # aynı anda tek pencere
 
@@ -24,6 +27,7 @@ def keysym_to_key(keysym: str) -> str | None:
 
 def _capture_key(event, var) -> str | None:
     key = keysym_to_key(event.keysym)
+    log.info("Ayarlar kutusuna tuş geldi: keysym=%s -> %s", event.keysym, key)
     if key is None:
         return None  # Tab ile alanlar arası gezinme sürsün
     var.set(key)
@@ -49,6 +53,8 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
         root = tk.Tk()
         root.title("Dikte — Ayarlar")
         root.resizable(False, False)
+        root.bind_all("<KeyPress>", lambda e: log.info(
+            "Ayarlar penceresinde tuş: keysym=%s widget=%s", e.keysym, e.widget), add="+")
         frm = ttk.Frame(root, padding=12)
         frm.grid()
         row = 0
@@ -60,7 +66,7 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
             row += 1
 
         def entry(value, **kw):
-            var = tk.StringVar(value=value)
+            var = tk.StringVar(root, value=value)  # master şart: başka Tk penceresine (durum penceresi) bağlanmasın
             add_widget = ttk.Entry(frm, textvariable=var, width=40, **kw)
             return var, add_widget
 
@@ -72,11 +78,11 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
             w.bind("<KeyPress>", lambda e, v=var: _capture_key(e, v))  # kutuya tıkla, tuşa bas
             add(f"Kısayol: {label}", w)
 
-        model_var = tk.StringVar(value=s.asr_model)
+        model_var = tk.StringVar(root, value=s.asr_model)
         add("ASR modeli", ttk.Combobox(frm, textvariable=model_var, state="readonly",
                                       values=("small", "medium", "large-v3")))
 
-        provider_var = tk.StringVar(value=s.translate_provider)
+        provider_var = tk.StringVar(root, value=s.translate_provider)
         radios = ttk.Frame(frm)
         ttk.Radiobutton(radios, text="API", value="api", variable=provider_var).pack(side="left")
         ttk.Radiobutton(radios, text="Yerel", value="local", variable=provider_var).pack(side="left")
@@ -89,7 +95,7 @@ def _window(settings_path: Path, on_saved: Callable[[], None]) -> None:
         tmodel_var, w = entry(s.translate_model)
         add("API modeli", w)
 
-        fallback_var = tk.BooleanVar(value=s.fallback_to_local)
+        fallback_var = tk.BooleanVar(root, value=s.fallback_to_local)
         add("", ttk.Checkbutton(frm, text="API başarısızsa yerele düş", variable=fallback_var))
         local_url_var, w = entry(s.local_base_url)
         add("Yerel base URL", w)
