@@ -132,6 +132,46 @@ def _make_noactivate(widget) -> None:
         log.exception("NOACTIVATE stili verilemedi")
 
 
+SW_HIDE = 0
+SW_SHOWNOACTIVATE = 4
+
+
+def _foreground() -> int:
+    try:
+        import ctypes
+        return int(ctypes.windll.user32.GetForegroundWindow())
+    except Exception:
+        return 0
+
+
+def _give_back_focus(widget, prev: int) -> None:
+    """Pencerenin göstermesi sırasında odak bize geçtiyse önceki pencereye geri ver."""
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        hwnd = user32.GetAncestor(widget.winfo_id(), GA_ROOT) or widget.winfo_id()
+        if prev and prev != hwnd and user32.GetForegroundWindow() == hwnd:
+            user32.SetForegroundWindow(prev)
+    except Exception:
+        log.exception("Odak geri verilemedi")
+
+
+def _set_window_visible(widget, visible: bool) -> None:
+    """Pencereyi etkinleştirmeden göster/gizle (Tk deiconify odağı çalıyor)."""
+    prev = _foreground()
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        hwnd = user32.GetAncestor(widget.winfo_id(), GA_ROOT) or widget.winfo_id()
+        user32.ShowWindow(hwnd, SW_SHOWNOACTIVATE if visible else SW_HIDE)
+    except Exception:
+        log.exception("Pencere gösterilemedi/gizlenemedi")
+        return
+    # Tk, pencere haritalanınca odağı sonradan isteyebilir; olay döngüsü işledikten sonra kontrol et.
+    for delay in (50, 200, 600):
+        widget.after(delay, lambda: _give_back_focus(widget, prev))
+
+
 class Arayuz:
     def __init__(self, visible: bool = True, pos_path: Path | None = None,
                  on_settings=None):
@@ -181,6 +221,7 @@ class Arayuz:
         try:
             import tkinter as tk
             root = tk.Tk()
+            root.withdraw()  # NOACTIVATE stili verilmeden görünürse odağı çalar
             root.overrideredirect(True)
             root.attributes("-topmost", True)
             root.attributes("-alpha", 0.9)
@@ -231,8 +272,8 @@ class Arayuz:
                 canvas.bind("<Button-3>", lambda _e: self._on_settings())  # sağ tık → Ayarlar
             root.update_idletasks()
             _make_noactivate(root)
-            if not self._visible:
-                root.withdraw()
+            if self._visible:
+                _set_window_visible(root, True)
             self._root, self._canvas = root, canvas
             root.after(TICK_MS, self._tick)
             root.mainloop()
@@ -274,11 +315,7 @@ class Arayuz:
 
     def _set_visible(self, visible: bool) -> None:
         self._visible = visible
-        if visible:
-            self._root.deiconify()
-            _make_noactivate(self._root)
-        else:
-            self._root.withdraw()
+        _set_window_visible(self._root, visible)
 
     def _draw(self, v: View) -> None:
         c, k = self._canvas, self._scale
