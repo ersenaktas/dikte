@@ -42,3 +42,32 @@ def test_hex_rgb_roundtrip_and_lerp():
     assert tema.rgb_to_hex((255, 196, 61)) == "#ffc43d"
     assert tema.lerp_color("#000000", "#ffffff", 0.5) == "#7f7f7f"
     assert tema.lerp_color(tema.BG_TOP, tema.BG_BOTTOM, 0) == tema.BG_TOP
+
+
+def test_asset_path_and_ico_header():
+    ico = tema.asset_path("dikte.ico")
+    assert ico.is_file()
+    data = ico.read_bytes()
+    assert data[:4] == b"\x00\x00\x01\x00"
+    assert int.from_bytes(data[4:6], "little") >= 7
+    assert tema.asset_path("dikte-256.png").is_file()
+
+
+def test_set_window_icon_sets_default_and_is_silent_on_errors(monkeypatch, tmp_path):
+    class Root:
+        def __init__(self, exc=None):
+            self.calls, self.exc = [], exc
+
+        def iconbitmap(self, **kw):
+            if self.exc:
+                raise self.exc
+            self.calls.append(kw)
+
+    r = Root()
+    tema.set_window_icon(r)
+    assert r.calls == [{"default": str(tema.asset_path("dikte.ico"))}]
+    tema.set_window_icon(Root(RuntimeError("tk yok")))  # sessiz
+    monkeypatch.setattr(tema, "asset_path", lambda n: tmp_path / n)  # dosya yok
+    r2 = Root()
+    tema.set_window_icon(r2)
+    assert r2.calls == []

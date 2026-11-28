@@ -338,6 +338,7 @@ def build_settings_window(root, settings_path: Path, on_saved: Callable[[], None
     root.title(t("settings.title"))
     root.resizable(False, False)
     tema.style_root(root)
+    tema.set_window_icon(root)
     tema.apply_ttk(root)
     root.bind_all("<KeyPress>", lambda e: log.info(
         "Ayarlar penceresinde tuş: keysym=%s widget=%s", e.keysym, e.widget), add="+")

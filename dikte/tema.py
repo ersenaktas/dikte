@@ -9,6 +9,11 @@ Renk sabitleri tk'siz saf veridir. Pencereler için üç yardımcı vardır:
 Metin/zemin çiftleri WCAG AA (>= 4.5:1) sağlar; bkz. tests/test_tema.py.
 """
 
+import logging
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
 FONT_FAMILY = "Segoe UI"
 
 BG_TOP = "#101c34"        # zemin gradyanı üstü
@@ -65,6 +70,21 @@ def contrast_ratio(fg: str, bg: str) -> float:
     a, b = luminance(fg), luminance(bg)
     hi, lo = max(a, b), min(a, b)
     return (hi + 0.05) / (lo + 0.05)
+
+
+def asset_path(name: str) -> Path:
+    """`dikte/assets/<name>` yolu; çalışma dizininden bağımsızdır."""
+    return Path(__file__).resolve().parent / "assets" / name
+
+
+def set_window_icon(root) -> None:
+    """Pencere (ve sonradan açılan Toplevel'ler) için dikte.ico'yu ayarlar; sorun olursa sessiz geçer."""
+    try:
+        icon = asset_path("dikte.ico")
+        if icon.is_file():
+            root.iconbitmap(default=str(icon))
+    except Exception as exc:  # tk.TclError ya da Windows dışı platform
+        log.debug("pencere ikonu ayarlanamadı: %s", exc)
 
 
 def style_root(root) -> None:

@@ -24,7 +24,7 @@ A lightweight dictation + translation tool that lives in the system tray (Window
 - Installs the GPU packages (`requirements-gpu.txt`, ~800 MB) **only if an NVIDIA GPU is detected**. Without one they are skipped.
 - Picks the Whisper model: `medium` with an NVIDIA GPU, `small` on the CPU (medium is too slow on a processor), and downloads it. An existing `settings.json` is never overwritten.
 - **Asks** whether to download the offline translation model (~650 MB, translates without internet or an API key). The model is licensed CC-BY-NC-4.0: no commercial use. You can also download it later in Settings.
-- Creates a **Dikte** shortcut on the desktop. Start the app from it (or from `dikte_baslat.cmd`).
+- Creates a **Dikte** shortcut on the desktop. Start the app from it (or from `dikte_baslat.cmd`). The shortcut and the Settings/Translate windows use the Dikte icon (`dikte/assets/dikte.ico`; replace that file to change it).
 
 A `.exe` is deliberately not offered: the tool uses a global keyboard hook, which makes antivirus programs reject a packed executable, and it would be about 1 GB.
 
@@ -220,7 +220,7 @@ Recordings are written incrementally under `dikte/kayitlar/` and deleted when pr
 py -3 -m pytest -q
 ```
 
-The tests run without hardware, microphone, network, hotkeys or tray, using fakes (267 tests). They include checks that `tr.json` and `en.json` have the same keys and placeholders, and a scan that no user-facing Turkish text is left hard-coded outside `t()`.
+The tests run without hardware, microphone, network, hotkeys or tray, using fakes (269 tests). They include checks that `tr.json` and `en.json` have the same keys and placeholders, and a scan that no user-facing Turkish text is left hard-coded outside `t()`.
 
 ## Manual verification status (2026-11-26)
 

@@ -125,6 +125,8 @@ def test_shortcut_command_contents(tmp_path):
     assert "WScript.Shell" in script and "Dikte.lnk" in script
     assert "it''s" in script  # tek tırnak kaçışı
     assert "WorkingDirectory" in script and "GetFolderPath('Desktop')" in script
+    assert f"$s.IconLocation='{kurulum.ICON_PATH},0'" in script
+    assert kurulum.ICON_PATH.name == "dikte.ico" and kurulum.ICON_PATH.is_file()
 
 
 def test_create_desktop_shortcut_uses_runner_and_reports_failure(tmp_path):

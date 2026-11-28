@@ -109,6 +109,7 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
         root.geometry("900x380")
         root.minsize(640, 260)
         tema.style_root(root)
+        tema.set_window_icon(root)
         tema.apply_ttk(root)
         closed = threading.Event()
         rerun = threading.Event()

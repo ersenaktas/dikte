@@ -18,7 +18,7 @@ Tepside çalışan hafif dikte + çeviri aracı (Windows 11, Python 3.12). Kısa
 - GPU paketlerini (`requirements-gpu.txt`, ~800 MB) **yalnız NVIDIA ekran kartı varsa** kurar; yoksa atlar.
 - Whisper modelini seçer: NVIDIA varsa `medium`, işlemcide `small` (medium işlemcide çok yavaştır) ve indirir. Mevcut `settings.json` asla ezilmez.
 - Çevrimdışı çeviri modelinin indirilip indirilmeyeceğini **sorar** (~650 MB, internet/API anahtarı olmadan çeviri). Model CC-BY-NC-4.0 lisanslıdır: ticari kullanım yok. Sonra Ayarlar'dan da indirebilirsiniz.
-- Masaüstüne **Dikte** kısayolu koyar. Uygulamayı buradan (ya da `dikte_baslat.cmd` ile) başlatın.
+- Masaüstüne **Dikte** kısayolu koyar. Uygulamayı buradan (ya da `dikte_baslat.cmd` ile) başlatın. Kısayol ve Ayarlar/Çeviri pencereleri Dikte ikonunu kullanır (`dikte/assets/dikte.ico`; değiştirmek için bu dosyayı değiştirin).
 
 Bilerek `.exe` sunulmaz: araç genel klavye kancası kullandığı için paketlenmiş bir çalıştırılabilir dosya antivirüslerce engellenir ve yaklaşık 1 GB olurdu.
 
@@ -195,7 +195,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (267 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (269 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 

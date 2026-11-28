@@ -153,6 +153,9 @@ def maybe_download_offline_model(ask, progress=print, lang: str | None = None) -
     return True
 
 
+ICON_PATH = Path(__file__).resolve().parent / "assets" / "dikte.ico"
+
+
 def _ps_quote(value) -> str:
     return "'" + str(value).replace("'", "''") + "'"
 
@@ -166,6 +169,7 @@ def build_shortcut_command(target_cmd, shortcut_name: str = SHORTCUT_NAME) -> li
         f"(Join-Path $d {_ps_quote(shortcut_name + '.lnk')}));"
         f"$s.TargetPath={_ps_quote(target)};"
         f"$s.WorkingDirectory={_ps_quote(target.parent)};"
+        f"$s.IconLocation={_ps_quote(str(ICON_PATH) + ',0')};"
         "$s.WindowStyle=7;"
         "$s.Save()"
     )
