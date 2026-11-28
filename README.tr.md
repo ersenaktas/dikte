@@ -4,6 +4,11 @@
 
 Tepside çalışan hafif dikte + çeviri aracı (Windows 11, Python 3.12). Kısayola basılı tut, konuş, bırak: metin imlecin olduğu pencereye yapıştırılır.
 
+<p align="center">
+  <img src="images/ceviri-penceresi.png" alt="Dikte metin çevirme penceresi: solda metin, sağda çeviri" width="720">
+</p>
+<p align="center"><a href="images/dikte-tanitim.png">Tanıtım görseli (tam boyut)</a></p>
+
 ## Kurulum
 
 ### Kolay kurulum (Windows)

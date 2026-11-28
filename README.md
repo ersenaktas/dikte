@@ -6,6 +6,11 @@
 
 A lightweight dictation + translation tool that lives in the system tray (Windows 11, Python 3.12). Hold a hotkey, speak, release: the text is pasted into the window where your cursor is.
 
+<p align="center">
+  <img src="images/ceviri-penceresi.png" alt="Dikte text translation window: source text on the left, translation on the right" width="720">
+</p>
+<p align="center"><a href="images/dikte-tanitim.png">Overview poster (full size)</a></p>
+
 - Speech recognition runs locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (GPU if available, CPU otherwise).
 - Translation goes through any OpenAI-compatible `/v1/chat/completions` endpoint (e.g. Groq), with an optional local fallback (Ollama, LM Studio).
 - The interface is available in Turkish and English; more languages can be added with a single JSON file (see [Interface languages](#interface-languages)).
