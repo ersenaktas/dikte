@@ -12,7 +12,7 @@ import threading
 import webbrowser
 
 from dikte import offline_mt, tema
-from dikte.config import AUTO, LANGUAGES, language_name, load_settings, save_settings
+from dikte.config import AUTO, LANGUAGES, WINDOW_MODES, language_name, load_settings, save_settings
 from dikte.i18n import available_languages, t
 from dikte.saglayici import (PRESET_ORDER, PRESETS, DetectedServer, _norm_url,
                              detect_local_servers, match_preset, pick_default_model,
@@ -102,6 +102,11 @@ def validate_selection_pair(a: str, b: str) -> str | None:
 def ui_language_choices() -> dict[str, str]:
     """Arayüz dili listesi: kod → gösterilen ad ("auto" başta, diller kendi dillerindeki adla)."""
     return {AUTO: language_name(AUTO), **available_languages()}
+
+
+def window_mode_choices() -> dict[str, str]:
+    """Durum penceresi modları: kod → arayüz dilindeki ad."""
+    return {m: t(f"settings.window_mode.{m}") for m in WINDOW_MODES}
 
 
 def offline_state_text(available: bool) -> str:
@@ -556,6 +561,13 @@ def build_settings_window(root, settings_path: Path, on_saved: Callable[[], None
     model_var = svar(s.asr_model)
     add(sec, t("settings.asr_model"), ttk.Combobox(sec, textvariable=model_var, state="readonly",
                                                    width=16, values=("small", "medium", "large-v3")))
+    mode_choices = window_mode_choices()
+    mode_var = svar(mode_choices[s.window_mode])
+    add(sec, t("settings.window_mode"), ttk.Combobox(sec, textvariable=mode_var, width=30,
+                                                     state="readonly",
+                                                     values=list(mode_choices.values())))
+    add_wide(sec, ttk.Label(sec, text=t("settings.window_mode_note"), style="Muted.TLabel",
+                            wraplength=520))
     ui_langs = ui_language_choices()
     ui_lang_var = svar(ui_langs.get(s.ui_language, ui_langs[AUTO]))
     add(sec, t("settings.ui_language"), ttk.Combobox(sec, textvariable=ui_lang_var, width=16,
@@ -699,6 +711,9 @@ def build_settings_window(root, settings_path: Path, on_saved: Callable[[], None
             setattr(new, name, value)
         new.translate_api_key = key_to_save(key_var.get(), shown_key)
         new.offline_fallback = bool(offline_fallback_var.get())
+        chosen_mode = next((c for c, n in mode_choices.items() if n == mode_var.get()), s.window_mode)
+        if chosen_mode != s.window_mode:  # dokunulmadıysa çift tıkla değişmiş güncel değer korunur
+            new.window_mode = chosen_mode
         new.ui_language = next((c for c, n in ui_langs.items() if n == ui_lang_var.get()), AUTO)
         save_settings(new, settings_path)
         close()

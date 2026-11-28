@@ -11,7 +11,7 @@ import queue
 import threading
 import time
 
-from dikte.config import DEFAULT_HOTKEYS
+from dikte.config import DEFAULT_HOTKEYS, normalize_window_mode
 from dikte import tema
 from dikte.i18n import t
 
@@ -143,28 +143,59 @@ def expand_geometry(dot_x: int, dot_y: int, w: int, h: int, dot_size: int,
 class DotController:
     """Pencerenin ne zaman noktaya ineceğini belirler; zamanı dışarıdan alır (test edilebilir).
 
-    Nokta yalnız `idle` + aktif mesaj yok + `auto_dot` açıkken ve bu sessizlik `after_s`
-    sürdüyse olur. Başka her durumda pencere hemen genişler.
+    auto: nokta yalnız `idle` + aktif mesaj yok + `after_s` sessizlikten sonra; başka her
+    durumda pencere hemen genişler. box: asla nokta. dot: hep nokta; yalnız aktif mesaj
+    sürerken (kayıt dışında) kutuya genişler.
     """
 
-    def __init__(self, after_s: float = IDLE_DOT_AFTER_S, auto_dot: bool = True):
+    def __init__(self, after_s: float = IDLE_DOT_AFTER_S, auto_dot: bool = True,
+                 mode: str | None = None):
         self.after_s = after_s
-        self.auto_dot = auto_dot
+        self.mode = normalize_window_mode(mode) if mode else ("auto" if auto_dot else "box")
         self._quiet_since: float | None = None
 
-    def set_auto_dot(self, value: bool, now: float) -> None:
-        if value and not self.auto_dot:
+    @property
+    def auto_dot(self) -> bool:
+        return self.mode == "auto"
+
+    def set_mode(self, mode: str, now: float) -> None:
+        mode = normalize_window_mode(mode)
+        if mode == "auto" and self.mode != "auto":
             self._quiet_since = None  # açılınca süre baştan başlasın
-        self.auto_dot = value
+        self.mode = mode
+
+    def set_auto_dot(self, value: bool, now: float) -> None:
+        self.set_mode("auto" if value else "box", now)
 
     def update(self, state: str, message_active: bool, now: float) -> bool:
         """True ise pencere nokta olmalı."""
+        if self.mode == "dot":
+            return state == "recording" or not message_active
         if state != "idle" or message_active:
             self._quiet_since = None
             return False
         if self._quiet_since is None:
             self._quiet_since = now
-        return self.auto_dot and now - self._quiet_since >= self.after_s
+        return self.mode == "auto" and now - self._quiet_since >= self.after_s
+
+
+def next_mode_on_double_click(mode: str) -> str:
+    """Çift tık: auto <-> box; dot iken auto."""
+    return "box" if mode == "auto" else "auto"
+
+
+# durum -> (dolgu, ortadaki nokta, halka); tepsi simgesiyle aynı dil
+_DOT_COLORS = {
+    "idle": (tema.BG_BOTTOM, tema.ACCENT, tema.BORDER),
+    "recording": (tema.DANGER, "#ffffff", tema.lerp_color(tema.DANGER, "#ffffff", 0.35)),
+    "loading": (tema.ACCENT, tema.BG_TOP, tema.lerp_color(tema.ACCENT, "#ffffff", 0.35)),
+    "processing": (tema.CHIP, tema.ACCENT, tema.CHIP_BORDER),
+}
+
+
+def dot_colors(state: str) -> tuple[str, str, str]:
+    """Nokta modunda duruma göre (dolgu, merkez nokta, halka) renkleri; bilinmeyen -> idle."""
+    return _DOT_COLORS.get(state, _DOT_COLORS["idle"])
 
 
 def _split_word(word: str, measure, max_width: int) -> list[str]:
@@ -248,22 +279,12 @@ def load_scale(path: Path | None) -> float:
         return 1.0
 
 
-def load_auto_dot(path: Path | None) -> bool:
-    """Eski dosyalarda alan yoksa (ya da dosya yoksa) varsayılan açık."""
-    try:
-        v = json.loads(Path(path).read_text(encoding="utf-8"))["auto_dot"]
-        return v if isinstance(v, bool) else True
-    except Exception:
-        return True
-
-
-def save_position(path: Path | None, x: int, y: int, scale: float = 1.0,
-                  auto_dot: bool = True) -> None:
+def save_position(path: Path | None, x: int, y: int, scale: float = 1.0) -> None:
     """x, y her zaman GENİŞLEMİŞ pencerenin sol-üst köşesidir (nokta modunda da)."""
     if path is None:
         return
     try:
-        Path(path).write_text(json.dumps({"x": x, "y": y, "scale": scale, "auto_dot": auto_dot}),
+        Path(path).write_text(json.dumps({"x": x, "y": y, "scale": scale}),
                               encoding="utf-8")
     except OSError:
         log.exception("Pencere konumu kaydedilemedi")
@@ -350,10 +371,10 @@ def _set_window_visible(widget, visible: bool, prev: int | None = None) -> None:
 class Arayuz:
     def __init__(self, visible: bool = True, pos_path: Path | None = None,
                  on_settings=None, idle_dot_after_s: float = IDLE_DOT_AFTER_S,
-                 on_auto_dot_changed=None):
+                 mode: str = "auto", on_mode_changed=None):
         self._pos_path = pos_path  # sürüklenen pencerenin konumu burada saklanır
         self._on_settings = on_settings  # sağ tıklayınca çağrılır
-        self._on_auto_dot_changed = on_auto_dot_changed  # çift tıkla değişince (tepsi menüsü)
+        self._on_mode_changed = on_mode_changed  # çift tıkla değişince: ayarı kalıcılaştır, menüyü yenile
         self._q: queue.Queue = queue.Queue()
         self._vm = ViewModel()
         self._visible = visible
@@ -362,9 +383,9 @@ class Arayuz:
         self._canvas = None
         self._scale = 1.0
         self._change_scale = None
-        self._auto_dot_lock = threading.Lock()
-        self._auto_dot = load_auto_dot(pos_path)  # tepsi menüsü Tk açılmadan da okuyabilsin
-        self._dots = DotController(idle_dot_after_s, self._auto_dot)
+        self._mode_lock = threading.Lock()
+        self._mode = normalize_window_mode(mode)  # tepsi menüsü Tk açılmadan da okuyabilsin
+        self._dots = DotController(idle_dot_after_s, mode=self._mode)
         self._dot_mode = False  # pencere şu an nokta mı
         self._set_dot_mode = None  # Tk thread'inde tanımlanır
         self._set_size = None  # Tk thread'inde tanımlanır: mesaj için büyümüş boyut
@@ -400,18 +421,17 @@ class Arayuz:
         self._q.put(("scale", direction))
 
     @property
-    def auto_dot(self) -> bool:
-        """Otomatik nokta modu açık mı (tepsi menüsündeki işaret için)."""
-        return self._auto_dot
+    def mode(self) -> str:
+        """Görünüm modu: auto / box / dot (tepsi menüsündeki işaret için)."""
+        return self._mode
 
-    def toggle_auto_dot(self) -> bool:
-        """Otomatik nokta modunu aç/kapat (çift tıklamayla aynı); yeni değeri döndürür.
-        Değer hemen güncellenir, pencere ve kayıt Tk thread'inde kuyruktan uygulanır."""
-        with self._auto_dot_lock:
-            self._auto_dot = not self._auto_dot
-            value = self._auto_dot
-        self._q.put(("auto_dot", value))
-        return value
+    def set_mode(self, mode: str) -> None:
+        """Görünüm modunu değiştirir (Ayarlar/tepsi). Değer hemen güncellenir, pencere Tk
+        thread'inde kuyruktan uygulanır. Kalıcılık çağırana aittir."""
+        mode = normalize_window_mode(mode)
+        with self._mode_lock:
+            self._mode = mode
+        self._q.put(("mode", mode))
 
     def stop(self) -> None:
         self._q.put(("stop", None))
@@ -485,7 +505,7 @@ class Arayuz:
                 apply_geometry()
 
             def save():
-                save_position(self._pos_path, pos[0], pos[1], self._scale, self._dots.auto_dot)
+                save_position(self._pos_path, pos[0], pos[1], self._scale)
 
             def on_press(e):
                 drag["dx"], drag["dy"] = e.x_root - root.winfo_x(), e.y_root - root.winfo_y()
@@ -511,17 +531,16 @@ class Arayuz:
             def on_release(_e):
                 save()
 
-            def on_double(_e):  # çift tık: otomatik nokta tercihini aç/kapat
-                with self._auto_dot_lock:
-                    self._auto_dot = not self._auto_dot
-                    value = self._auto_dot
-                self._dots.set_auto_dot(value, time.monotonic())
-                save()
-                if self._on_auto_dot_changed:
+            def on_double(_e):  # çift tık: auto <-> box (dot iken auto)
+                with self._mode_lock:
+                    self._mode = next_mode_on_double_click(self._mode)
+                    value = self._mode
+                self._dots.set_mode(value, time.monotonic())
+                if self._on_mode_changed:
                     try:
-                        self._on_auto_dot_changed(value)
+                        self._on_mode_changed(value)
                     except Exception:
-                        log.exception("Nokta modu değişikliği bildirilemedi")
+                        log.exception("Pencere modu değişikliği bildirilemedi")
 
             def change_scale(direction: int):  # +1 büyüt, -1 küçült
                 self._scale = clamp_scale(self._scale + direction * SCALE_STEP)
@@ -578,10 +597,8 @@ class Arayuz:
                     self._set_visible(not self._visible)
                 elif kind == "scale" and self._change_scale:
                     self._change_scale(val)
-                elif kind == "auto_dot":
-                    self._dots.set_auto_dot(val, now)
-                    if self._save:
-                        self._save()
+                elif kind == "mode":
+                    self._dots.set_mode(val, now)
                 elif kind == "stop":
                     root.destroy()
                     return
@@ -601,7 +618,7 @@ class Arayuz:
     def _draw(self, v: View) -> None:
         c, k = self._canvas, self._scale
         if self._dot_mode:
-            self._draw_dot(c, max(16, int(DOT_SIZE * k)))
+            self._draw_dot(c, max(16, int(DOT_SIZE * k)), self._vm.state)
             return
         w, h = int(WIDTH * k), int(HEIGHT * k)
         pad, size = int(12 * k), max(7, int(10 * k))
@@ -646,10 +663,11 @@ class Arayuz:
         return result
 
     @staticmethod
-    def _draw_dot(c, d: int) -> None:
-        """Tepsi simgesine benzer nokta: lacivert daire, açık mavi halka, ortada sarı nokta."""
+    def _draw_dot(c, d: int, state: str = "idle") -> None:
+        """Tepsi simgesine benzer nokta: duruma göre renkli daire, ortada küçük nokta."""
+        fill, mark, ring = dot_colors(state)
         c.delete("all")
-        c.create_oval(1, 1, d - 2, d - 2, fill=tema.BG_BOTTOM, outline=tema.BORDER, width=2)
+        c.create_oval(1, 1, d - 2, d - 2, fill=fill, outline=ring, width=2)
         r = max(3, d // 5)
         m = d // 2
-        c.create_oval(m - r, m - r, m + r, m + r, fill=tema.ACCENT, outline="")
+        c.create_oval(m - r, m - r, m + r, m + r, fill=mark, outline="")

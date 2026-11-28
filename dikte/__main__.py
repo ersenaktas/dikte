@@ -6,7 +6,9 @@ import os
 import sys
 import threading
 
-from dikte.config import AUTO, DEFAULT_SETTINGS_PATH, Settings, load_settings, save_settings
+from dikte import tekil
+from dikte.config import (AUTO, DEFAULT_SETTINGS_PATH, Settings, load_settings, save_settings,
+                          save_window_mode)
 from dikte.i18n import resolve_language, set_language, system_locale, t
 
 log = logging.getLogger("dikte")
@@ -140,9 +142,14 @@ def _run(settings_path: Path) -> int:
         return box["s"]
 
     ready = threading.Event()
-    arayuz = Arayuz(pos_path=settings_path.parent / "pencere.json",
+    def persist_mode(mode: str) -> None:
+        # yalnız window_mode alanı yazılır (API anahtarı ve diğer alanlar olduğu gibi kalır)
+        save_window_mode(mode, settings_path)
+        tray.icon.update_menu()  # çift tık / seçim → menü işareti
+
+    arayuz = Arayuz(pos_path=settings_path.parent / "pencere.json", mode=initial.window_mode,
                     on_settings=lambda: open_settings(),  # open_settings aşağıda tanımlı
-                    on_auto_dot_changed=lambda _v: tray.icon.update_menu())  # çift tık → menü işareti
+                    on_mode_changed=persist_mode)
     arayuz.start()
     # Mesajlar yalnız durum penceresinde görünür; sağdaki Windows bildirimleri dikkat dağıtıyordu.
     # Tepsi simgesinin rengi (state) yine güncellenir.
@@ -159,6 +166,7 @@ def _run(settings_path: Path) -> int:
             notify(t("app.settings_not_applied", error=err))
             return
         box["s"] = new
+        arayuz.set_mode(new.window_mode)  # yeniden başlatma gerekmez
         listener.update_hotkeys(new.hotkeys)
         tray.icon.update_menu()
         notify(t("app.settings_applied"))
@@ -174,8 +182,8 @@ def _run(settings_path: Path) -> int:
     tray = build_icon(open_settings, quit_app, hotkeys_fn=lambda: current().hotkeys,
                       settings_fn=current,
                        on_toggle_window=arayuz.toggle, on_resize=arayuz.resize,
-                       on_toggle_dot=arayuz.toggle_auto_dot,
-                       dot_checked=lambda: arayuz.auto_dot,
+                       on_set_mode=lambda m: (arayuz.set_mode(m), persist_mode(m)),
+                       mode_fn=lambda: arayuz.mode,
                        on_translate_window=lambda: open_translate_window(
                            current, translate_with_fallback, between_fn=translate_between))
     pipeline = Pipeline(
@@ -237,6 +245,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--settings", type=Path, default=DEFAULT_SETTINGS_PATH,
                         help="settings.json yolu (varsayılan: paket dizini)")
     args = parser.parse_args(argv)
+    if not tekil.acquire():  # Tk/tepsi/kanca kurulmadan önce: ikinci örnek hemen çıkar
+        set_language(resolve_language(load_settings(args.settings).ui_language, system_locale()))
+        tekil.message_box(t("app.already_running"))
+        return 0
     return _run(args.settings)
 
 

@@ -23,6 +23,7 @@
     "en_to_tr": ["en", "tr"]
   },
   "selection_languages": ["tr", "en"],
+  "window_mode": "auto",
   "ui_language": "auto",
   "output_dir": "kayitlar"
 }

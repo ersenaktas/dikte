@@ -6,7 +6,7 @@ import pystray
 from PIL import Image, ImageDraw
 
 from dikte import tema
-from dikte.config import DEFAULT_HOTKEYS, Settings, language_name, normalize_translate_modes
+from dikte.config import DEFAULT_HOTKEYS, WINDOW_MODES, Settings, language_name, normalize_translate_modes
 from dikte.i18n import t
 
 log = logging.getLogger(__name__)
@@ -63,13 +63,19 @@ def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None]
                on_toggle_window: Callable[[], None] | None = None,
                on_resize: Callable[[int], None] | None = None,
                on_translate_window: Callable[[], None] | None = None,
-               on_toggle_dot: Callable[[], None] | None = None,
-               dot_checked: Callable[[], bool] | None = None) -> TrayHandle:
+               on_set_mode: Callable[[str], None] | None = None,
+               mode_fn: Callable[[], str] | None = None) -> TrayHandle:
     hotkeys_fn = hotkeys_fn or (lambda: DEFAULT_HOTKEYS)
 
-    def toggle_dot(icon, item):
-        on_toggle_dot()
-        icon.update_menu()  # işaret yeni değeri göstersin
+    def set_mode(mode):
+        def action(icon, item):
+            on_set_mode(mode)
+            icon.update_menu()  # işaret yeni değeri göstersin
+        return action
+
+    def mode_item(mode):
+        return pystray.MenuItem(t(f"tray.mode_{mode}"), set_mode(mode), radio=True,
+                                checked=lambda item: mode_fn() == mode if mode_fn else False)
 
     def info(mode):
         # Yalnız bilgi satırı; metin güncel kısayolu gösterir.
@@ -85,9 +91,9 @@ def build_icon(on_open_settings: Callable[[], None], on_quit: Callable[[], None]
         *([pystray.MenuItem(t("tray.grow"), lambda icon, item: on_resize(1)),
            pystray.MenuItem(t("tray.shrink"), lambda icon, item: on_resize(-1))]
           if on_resize else []),
-        *([pystray.MenuItem(t("tray.auto_dot"), toggle_dot,
-                            checked=lambda item: bool(dot_checked()) if dot_checked else False)]
-          if on_toggle_dot else []),
+        *([pystray.MenuItem(t("tray.window_mode"),
+                            pystray.Menu(*(mode_item(m) for m in WINDOW_MODES)))]
+          if on_set_mode else []),
         *([pystray.MenuItem(t("tray.open_translate"), lambda icon, item: on_translate_window())]
           if on_translate_window else []),
         pystray.MenuItem(t("tray.settings"), lambda icon, item: on_open_settings()),

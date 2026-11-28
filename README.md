@@ -62,7 +62,12 @@ A small, semi-transparent window at the bottom of the screen shows the state (lo
 - **Resize:** mouse wheel over it, or tray menu → **Enlarge / Shrink window** (60%–250%, 10% steps).
 - **Right-click:** opens the Settings window.
 - **Show/hide:** tray menu → **Show/hide window**. While hidden you will not see error messages; they are written to `dikte/dikte.log`.
-- **Dot mode:** after ~6 s idle with no message, the window shrinks to a small dot (navy circle with a yellow centre); it expands immediately when you record, while it works, or when a message arrives. **Double-click** the window, or use tray menu → **Dot mode (shrink when idle)** (shown with a check mark), to turn this on/off. The choice is stored in `dikte/pencere.json`.
+- **View mode** (Settings → General → **Status window**, or tray menu → **Window style**; applied live, no restart):
+  - **Automatic** (default): after ~6 s idle with no message, the window shrinks to a small dot (navy circle with a yellow centre); it expands immediately when you record, while it works, or when a message arrives.
+  - **Always box:** never shrinks to a dot.
+  - **Always dot:** always a small dot whose colour follows the state, like the tray icon (navy + yellow dot idle, yellow loading, blue processing, red recording; no text, no level bar). When a message arrives the window expands to a box for ~4 s so errors and warnings are not missed, then returns to the dot.
+  - **Double-click** the window switches Automatic ⇄ Always box (from Always dot it goes to Automatic). The choice is stored as `window_mode` in `settings.json` (position and size stay in `dikte/pencere.json`). If you used an older version, your previous double-click preference (`auto_dot` in `pencere.json`) is carried over once: on → Automatic, off → Always box.
+- **Single instance:** starting Dikte a second time shows a short "already running" box and exits, so you never get two tray icons or double pastes.
 - **Long messages** are not cut off: the window grows (first taller, wrapping to two or three lines; if needed wider, up to 460 px) around its centre and stays on screen; text longer than three lines ends with "…". When the message expires the window returns to its normal size and position.
 - **Look:** the windows (status, Settings, Translate text) share a navy + yellow colour theme; the primary button (Save, Translate) is yellow.
 - Position and size are stored in `dikte/pencere.json` (not tracked by git).
@@ -220,7 +225,7 @@ Recordings are written incrementally under `dikte/kayitlar/` and deleted when pr
 py -3 -m pytest -q
 ```
 
-The tests run without hardware, microphone, network, hotkeys or tray, using fakes (269 tests). They include checks that `tr.json` and `en.json` have the same keys and placeholders, and a scan that no user-facing Turkish text is left hard-coded outside `t()`.
+The tests run without hardware, microphone, network, hotkeys or tray, using fakes (285 tests). They include checks that `tr.json` and `en.json` have the same keys and placeholders, and a scan that no user-facing Turkish text is left hard-coded outside `t()`.
 
 ## Manual verification status (2026-11-26)
 
@@ -239,7 +244,8 @@ Not verified yet:
 - **`kur.bat` / easy install:** not run on a clean Windows machine (winget Python install, `.venv`, GPU detection, model downloads, desktop shortcut); the logic in `dikte/kurulum.py` is unit-tested with fakes, the batch file was only reviewed by reading.
 - **Interface languages:** the English Settings and Translate windows and long status messages were rendered and checked in screenshots (2026-11-26); the tray menu in English, the "Interface language" box in use and automatic detection from the real Windows locale have not been tried.
 - **New Settings window (Service list, Advanced, offline section):** opened from a script with a temporary settings file and checked in screenshots in Turkish and English for Groq, Ollama, LM Studio, Offline and Custom, including scrolling on a short screen. Ollama detection was tried against a real running Ollama (read-only `GET /v1/models`, 4 models found). Not clicked by hand with a real mouse: choosing services from the list, **Where do I get a key?** (opening the browser), **Detect again**, **Save** in the real app, a real LM Studio.
-- **Tray "Dot mode" item** and its check mark: not tried in the real tray (the menu entries are tested; double-click on the window not tried with a real mouse).
+- **Window style** tray submenu (radio marks) and clicking it: not tried in the real tray (the menu structure is tested). The view modes were checked in screenshots with a temporary settings folder: dot colours for idle/loading/processing/recording, expanding to a box on a message and returning to the dot, Always box staying a box after 7 s, live mode switching, and a simulated double-click. Not tried with a real mouse, and the **Status window** box in Settings was not opened by hand.
+- **Single instance:** two separate Python processes were checked (the second one got "already running"); the real message box and starting the real app twice were not tried.
 - F7 moving a new selection into an already open translation window and the window really coming to the front (not tried in the GUI; only the queue logic and the bring-to-front call order are tested).
 - F7 opening selected text in the translation window (with a real application, real clipboard and Ctrl+C; clipboard restore and automatic translation not tried by hand; only tested with a fake clipboard/keyboard; the "Selection translation languages" boxes in Settings were not tried by hand either).
 - The global F7 hotkey opening the translation window (real keyboard hook and the fourth hotkey box in Settings not tried by hand; only the routing logic is tested).

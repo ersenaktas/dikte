@@ -186,20 +186,3 @@ def test_dot_geometry_keeps_center_and_clamps():
     assert expand_geometry(0, 0, w, h, d, sw, sh) == (0, 0)
     ex, ey = expand_geometry(sw - d, sh - d, w, h, d, sw, sh)
     assert (ex, ey) == (sw - w, sh - h)
-
-
-def test_auto_dot_default_and_roundtrip(tmp_path):
-    import json
-    from dikte.arayuz import load_auto_dot, load_position, load_scale, save_position
-    p = tmp_path / "pencere.json"
-    assert load_auto_dot(p) is True and load_auto_dot(None) is True
-    p.write_text(json.dumps({"x": 5, "y": 6, "scale": 1.2}), encoding="utf-8")  # eski biçim
-    assert load_auto_dot(p) is True
-    assert load_position(p) == (5, 6) and load_scale(p) == 1.2
-    save_position(p, 7, 8, 1.5, auto_dot=False)
-    assert load_auto_dot(p) is False
-    assert load_position(p) == (7, 8) and load_scale(p) == 1.5
-    save_position(p, 7, 8)  # eski çağrı biçimi
-    assert load_auto_dot(p) is True
-    p.write_text('{"x":1,"y":2,"auto_dot":"hayır"}', encoding="utf-8")
-    assert load_auto_dot(p) is True

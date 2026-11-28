@@ -56,7 +56,12 @@ Ekranın altında küçük, yarı saydam bir pencere durumu gösterir (yükleniy
 - **Büyütme/küçültme:** üstünde fare tekerleği ya da tepsi menüsü → **Pencereyi büyüt / küçült** (%60–%250, adım %10).
 - **Sağ tık:** Ayarlar penceresini açar.
 - **Gizle/göster:** tepsi menüsü → **Pencereyi göster/gizle**. Gizliyken hata mesajlarını göremezsin, `dikte/dikte.log`'a yazılır.
-- **Nokta modu:** boşta ve mesaj yokken ~6 sn sonra pencere küçük bir noktaya iner (lacivert daire, ortası sarı); kayıtta, işlem sürerken ya da mesaj gelince hemen genişler. Pencereye **çift tıklayarak** ya da tepsi menüsü → **Nokta modu (boşta küçül)** ile (işaretli/işaretsiz görünür) açıp kapatırsın. Tercih `dikte/pencere.json`'da saklanır.
+- **Görünüm modu** (Ayarlar → Genel → **Durum penceresi** ya da tepsi menüsü → **Pencere görünümü**; anında uygulanır, yeniden başlatma gerekmez):
+  - **Otomatik** (varsayılan): boşta ve mesaj yokken ~6 sn sonra pencere küçük bir noktaya iner (lacivert daire, ortası sarı); kayıtta, işlem sürerken ya da mesaj gelince hemen genişler.
+  - **Hep kutu:** hiç noktaya inmez.
+  - **Hep nokta:** hep küçük nokta; rengi tepsi simgesi gibi duruma uyar (boşta lacivert + sarı nokta, yükleniyor sarı, işleniyor mavi, kayıt kırmızı; yazı ve seviye çubuğu yok). Mesaj gelince hata/uyarı kaçmasın diye pencere ~4 sn kutuya genişler, sonra yeniden noktaya iner.
+  - Pencereye **çift tıklamak** Otomatik ⇄ Hep kutu arasında geçiş yapar (Hep nokta'dayken Otomatik'e geçer). Seçim `settings.json`'da `window_mode` olarak saklanır (konum ve boyut `dikte/pencere.json`'da kalır). Eski sürümde çift tıkla verdiğin tercih (`pencere.json` içindeki `auto_dot`) bir kez taşınır: açık → Otomatik, kapalı → Hep kutu.
+- **Tek örnek:** Dikte ikinci kez başlatılırsa kısa bir "zaten çalışıyor" kutusu gösterip çıkar; çift tepsi simgesi ya da çift yapıştırma olmaz.
 - **Uzun mesajlar kesilmez:** pencere merkezini koruyarak büyür (önce iki-üç satıra sarılıp yükselir, gerekirse 460 px'e kadar genişler) ve ekrana sığar; üç satırı aşan metin "…" ile biter. Mesaj süresi bitince pencere normal boyutuna ve yerine döner.
 - **Görünüm:** pencereler (durum, Ayarlar, Metin çevir) ortak lacivert + sarı renk temasını kullanır; birincil düğme (Kaydet, Çevir) sarıdır.
 - Konum ve boyut `dikte/pencere.json` içinde saklanır (git'e girmez).
@@ -195,7 +200,7 @@ Kayıtlar `dikte/kayitlar/` altına kademeli yazılır ve işlem bitince (başar
 py -3 -m pytest -q
 ```
 
-Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (269 test).
+Testler donanım, mikrofon, ağ, kısayol ve tepsi olmadan sahte arayüzlerle koşar (285 test).
 
 ## Elle doğrulama durumu (2026-11-26)
 
@@ -218,7 +223,8 @@ Henüz doğrulanmadı:
 - Metin çevirme penceresi (yeni görünüm sahte çeviriyle ekran görüntüsünde kontrol edildi; elle kullanılmadı; varsayılan hedef (Türkçe) ve seçimle otomatik çeviri dahil; yalnız `run_translation` ve yönlendirme mantığı testli: pencere açılışı, Ctrl+Enter, thread'den sonuç aktarımı, Kopyala düğmesi, kapatırken devam eden çeviri).
 
 - **Yeni Ayarlar penceresi (Servis listesi, Gelişmiş, çevrimdışı bölümü):** betikle geçici ayar dosyasıyla açılıp Türkçe ve İngilizce, Groq, Ollama, LM Studio, Çevrimdışı ve Özel için ekran görüntüsünde kontrol edildi (kısa ekranda kaydırma dahil). Ollama algılaması gerçek, çalışan Ollama'yla denendi (salt-okunur `GET /v1/models`, 4 model bulundu). Gerçek fareyle elle tıklanmadı: listeden servis seçme, **Anahtar nereden alınır?** (tarayıcı açma), **Yeniden algıla**, gerçek uygulamada **Kaydet**, gerçek LM Studio.
-- Tepsideki **Nokta modu** öğesi ve işareti gerçek tepside denenmedi (menü öğeleri testli; pencereye çift tıklama gerçek fareyle denenmedi).
+- Tepsideki **Pencere görünümü** alt menüsü (radyo işaretleri) ve tıklanması gerçek tepside denenmedi (menü yapısı testli). Görünüm modları geçici ayar klasörüyle ekran görüntüsünde kontrol edildi: boşta/yükleniyor/işleniyor/kayıt nokta renkleri, mesajda kutuya genişleyip noktaya dönüş, Hep kutu'nun 7 sn sonra kutu kalması, canlı mod geçişi, simüle çift tık. Gerçek fareyle denenmedi; Ayarlar'daki **Durum penceresi** kutusu elle açılmadı.
+- **Tek örnek:** iki ayrı Python süreciyle denendi (ikincisi "zaten çalışıyor" aldı); gerçek ileti kutusu ve gerçek uygulamayı iki kez başlatma denenmedi.
 - Ayarlar penceresindeki dil kutuları (GUI elle denenmedi; yalnız saf mantık testli; `auto` seçeneği ve gerçek Whisper'la kısıtsız algılama da denenmedi).
 - Fare tekerleğiyle büyütme/küçültme (tepsi menüsündeki büyüt/küçült kodla denendi).
 - Durum penceresinin yapıştırma sırasında odağı **hiç** çalmadığı. İlk açılışta betikle ölçüldü (2026-11-26): düzeltmeden önce ön planı alıp bırakmıyordu; şimdi ~0,15 sn alıp 0,3 sn içinde geri veriyor. Gerçek F8 kullanımında yeniden denenmeli.

@@ -73,31 +73,3 @@ def test_should_give_back_focus():
     assert not should_give_back(111, 111, 5, 5, me)  # odak hâlâ öncekinde
     assert not should_give_back(111, 333, 5, 7, me)  # odak başka bir uygulamaya geçti
     assert not should_give_back(111, 222, me, me, me)  # önceki de bizimdi
-
-
-def test_toggle_auto_dot_is_immediate_and_queued(tmp_path):
-    p = tmp_path / "pencere.json"
-    p.write_text(json.dumps({"x": 1, "y": 2, "auto_dot": False}), encoding="utf-8")
-    a = Arayuz(pos_path=p)
-    assert a.auto_dot is False  # Tk açılmadan dosyadan okunur
-    assert a.toggle_auto_dot() is True and a.auto_dot is True
-    assert a._q.get_nowait() == ("auto_dot", True)
-    assert a.toggle_auto_dot() is False
-    assert a._q.get_nowait() == ("auto_dot", False)
-    assert Arayuz(pos_path=tmp_path / "yok.json").auto_dot is True
-
-
-def test_tray_menu_has_dot_mode_with_check():
-    pystray = __import__("pytest").importorskip("pystray")
-    from dikte.tray import build_icon
-    state = {"on": True}
-    handle = build_icon(lambda: None, lambda: None,
-                        on_toggle_dot=lambda: state.update(on=not state["on"]),
-                        dot_checked=lambda: state["on"])
-    items = [i for i in handle.icon.menu.items if i.text == "Nokta modu (boşta küçül)"]
-    assert len(items) == 1 and items[0].checked is True
-    state["on"] = False
-    assert items[0].checked is False
-    without = build_icon(lambda: None, lambda: None)
-    assert not [i for i in without.icon.menu.items if i.text == "Nokta modu (boşta küçül)"]
-    assert isinstance(pystray.Menu, type)

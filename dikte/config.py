@@ -24,6 +24,8 @@ AUTO = "auto"  # arayüzdeki adı: language_name(AUTO)
 # Çeviri sağlayıcısı: api (birincil API), local (Ollama/LM Studio), offline (yalnız NLLB-200)
 TRANSLATE_PROVIDERS = ("api", "local", "offline")
 DEFAULT_SETTINGS_PATH = Path(__file__).resolve().parent / "settings.json"
+# Durum penceresi: auto (boşta noktaya iner), box (hep kutu), dot (hep nokta)
+WINDOW_MODES = ("auto", "box", "dot")
 
 
 @dataclass
@@ -47,6 +49,7 @@ class Settings:
         default_factory=lambda: {m: list(p) for m, p in DEFAULT_TRANSLATE_MODES.items()})
     selection_languages: list[str] = field(
         default_factory=lambda: list(DEFAULT_SELECTION_LANGUAGES))
+    window_mode: str = "auto"  # durum penceresi görünümü: WINDOW_MODES
     ui_language: str = AUTO  # "auto" (sistem dili) ya da dikte/lang/ içindeki bir kod
     output_dir: Path = Path("kayitlar")
     load_error: str | None = field(default=None, repr=False)
@@ -62,6 +65,39 @@ def normalize_translate_provider(value) -> str:
     """api / local / offline; bilinmeyen değer "api"."""
     code = value.strip().lower() if isinstance(value, str) else ""
     return code if code in TRANSLATE_PROVIDERS else TRANSLATE_PROVIDERS[0]
+
+
+def normalize_window_mode(value) -> str:
+    """auto / box / dot; bilinmeyen değer "auto"."""
+    code = value.strip().lower() if isinstance(value, str) else ""
+    return code if code in WINDOW_MODES else WINDOW_MODES[0]
+
+
+def migrate_window_mode(data: dict, pencere_path: Path | None) -> str | None:
+    """Eski sürüm tercihi: ayar dosyasında `window_mode` yoksa pencere.json'daki `auto_dot`
+    (true -> auto, false -> box). Yalnız okur; taşınacak bir şey yoksa None."""
+    if "window_mode" in data or pencere_path is None:
+        return None
+    try:
+        v = json.loads(Path(pencere_path).read_text(encoding="utf-8"))["auto_dot"]
+    except Exception:
+        return None
+    return ("auto" if v else "box") if isinstance(v, bool) else None
+
+
+def save_window_mode(mode: str, path: Path | None = None) -> bool:
+    """Yalnız `window_mode` alanını yazar; dosyadaki diğer her şey (API anahtarı dahil) olduğu
+    gibi kalır. Dosya okunamazsa/bozuksa dokunulmaz (False)."""
+    path = Path(path) if path else DEFAULT_SETTINGS_PATH
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        if not isinstance(data, dict):
+            return False
+        data["window_mode"] = normalize_window_mode(mode)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 def normalize_ui_language(value) -> str:
@@ -118,6 +154,9 @@ def load_settings(path: Path | None = None) -> Settings:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             data, error = {}, t("config.load_error", error=exc)
+    migrated = migrate_window_mode(data, path.parent / "pencere.json")
+    if migrated:
+        data["window_mode"] = migrated
     hotkeys = {**DEFAULT_HOTKEYS, **data.pop("hotkeys", {})}
     known = {f for f in Settings.__dataclass_fields__ if f not in ("hotkeys", "load_error")}
     s = Settings(hotkeys=hotkeys, **{k: v for k, v in data.items() if k in known})
@@ -125,6 +164,7 @@ def load_settings(path: Path | None = None) -> Settings:
     s.translate_modes = normalize_translate_modes(s.translate_modes)
     s.selection_languages = normalize_selection_languages(s.selection_languages)
     s.ui_language = normalize_ui_language(s.ui_language)
+    s.window_mode = normalize_window_mode(s.window_mode)
     s.translate_provider = normalize_translate_provider(s.translate_provider)
     if not isinstance(s.offline_fallback, bool):
         s.offline_fallback = True
