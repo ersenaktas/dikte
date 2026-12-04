@@ -27,6 +27,7 @@ def validate_hotkeys(hk: dict) -> str | None:
 
 
 TRANSLATE_WINDOW = "translate_window"  # basılı tutulmaz: tek basış pencereyi açar
+READ_ALOUD = "read_aloud"  # basılı tutulmaz: tek basış seçili metni okur, okurken basış durdurur
 
 
 def _spawn(fn) -> None:
@@ -34,13 +35,40 @@ def _spawn(fn) -> None:
 
 
 def route_start(mode: str, ready, begin, open_window, notify, selection_fn=None,
-                spawn=_spawn) -> None:
+                spawn=_spawn, reader=None) -> None:
     """Kısayol basışını yönlendirir: pencere modu kayıt hattına girmez, model yüklenmesini beklemez.
 
     selection_fn verilmişse (capture_and_restore_selection: seçili metin ya da None) seçim
     kanca thread'i bloklanmasın diye worker thread'de yakalanır; open_window(seçim) çeviri
     penceresini seçimle açar (seçim yoksa open_window(None): boş pencere). Metne dokunulmaz.
-    selection_fn yoksa doğrudan boş pencere açılır."""
+    selection_fn yoksa doğrudan boş pencere açılır.
+
+    READ_ALOUD: reader (busy/stop/read_text) okuyorsa durdurur; değilse seçim worker thread'de
+    yakalanır ve okunur (seçim boşsa durum mesajı). Model yüklenmesini beklemez."""
+    if mode == READ_ALOUD:
+        if reader is None or selection_fn is None:
+            return
+        if reader.busy():
+            reader.stop()
+            return
+
+        def read():
+            try:
+                selection = selection_fn()
+            except Exception:
+                log.exception("Seçim yakalanamadı")
+                notify(t("app.selection_failed"))
+                return
+            if not selection or not selection.strip():
+                notify(t("read.no_selection"))
+                return
+            notify(t("read.reading"))
+            error = reader.read_text(selection)
+            if error:
+                notify(error)
+
+        spawn(read)
+        return
     if mode == TRANSLATE_WINDOW:
         if selection_fn is None:
             open_window(None)
@@ -64,7 +92,7 @@ def route_start(mode: str, ready, begin, open_window, notify, selection_fn=None,
 
 
 def route_end(mode: str, end) -> None:
-    if mode != TRANSLATE_WINDOW:
+    if mode not in (TRANSLATE_WINDOW, READ_ALOUD):
         end(mode)
 
 
@@ -124,6 +152,7 @@ def _run(settings_path: Path) -> int:
     from dikte.ayarlar import open_settings_window
     from dikte.cevir import open_translate_window
     from dikte.hotkeys import HotkeyListener
+    from dikte.oku import make_reader
     from dikte.pipeline import Pipeline
     from dikte.recorder import Recorder
     from dikte.translate import translate_between, translate_with_fallback
@@ -179,13 +208,15 @@ def _run(settings_path: Path) -> int:
         arayuz.stop()
         tray.icon.stop()
 
+    reader = make_reader(lambda: current().read_speed)
     tray = build_icon(open_settings, quit_app, hotkeys_fn=lambda: current().hotkeys,
                       settings_fn=current,
                        on_toggle_window=arayuz.toggle, on_resize=arayuz.resize,
                        on_set_mode=lambda m: (arayuz.set_mode(m), persist_mode(m)),
                        mode_fn=lambda: arayuz.mode,
                        on_translate_window=lambda: open_translate_window(
-                           current, translate_with_fallback, between_fn=translate_between))
+                           current, translate_with_fallback, between_fn=translate_between,
+                           reader=reader))
     pipeline = Pipeline(
         settings_provider=current,
         recorder_factory=lambda: Recorder(current().output_dir, current().min_record_ms,
@@ -205,8 +236,8 @@ def _run(settings_path: Path) -> int:
         route_start(mode, ready, pipeline.begin,
                     lambda text: open_translate_window(
                         current, translate_with_fallback, initial_text=text,
-                        between_fn=translate_between),
-                    notify, selection_fn=secim.capture_and_restore_selection)
+                        between_fn=translate_between, reader=reader),
+                    notify, selection_fn=secim.capture_and_restore_selection, reader=reader)
 
     def on_end(mode: str) -> None:
         route_end(mode, pipeline.end_async)

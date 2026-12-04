@@ -6,7 +6,9 @@ from dikte.config import DEFAULT_SETTINGS_PATH, load_settings, save_settings
 
 def test_load_settings_defaults_when_file_missing(tmp_path):
     s = load_settings(tmp_path / "yok.json")
-    assert s.hotkeys == {"dictate": "f8", "tr_to_en": "f9", "en_to_tr": "f10", "translate_window": "f7"}
+    assert s.hotkeys == {"dictate": "f8", "tr_to_en": "f9", "en_to_tr": "f10", "translate_window": "f7",
+                         "read_aloud": "f12"}
+    assert s.read_speed == "normal"
     assert s.asr_model == "medium"
     assert s.asr_device == "auto"
     assert s.min_record_ms == 400

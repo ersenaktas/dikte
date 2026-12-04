@@ -91,6 +91,7 @@ Default hotkeys and languages (both can be changed in Settings):
 | F9  | Speak Turkish → English is pasted (`translate_modes.tr_to_en`) |
 | F10 | Speak English → Turkish is pasted (`translate_modes.en_to_tr`) |
 | F7  | Opens the text translation window: **if text is selected it is translated in the window automatically (the selected text is not touched)**, otherwise the window opens empty (single press, not held; if the window is already open no new one is opened and the new selection is moved into it); configurable (`hotkeys.translate_window`) |
+| F12 | Reads the selected text aloud (single press; press again while reading to stop; `hotkeys.read_aloud`). The language is detected from the text. Uses edge-tts (needs internet); if that fails, falls back to an installed Windows (SAPI) voice for that language. This PC has no Turkish Windows voice, so Turkish needs edge-tts; without internet a clear error is shown. Speed (slow/normal/fast) is set in Settings (`read_speed`); the translation window also has a **Read** button |
 
 ### Languages
 

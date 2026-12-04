@@ -85,6 +85,7 @@ Varsayılan kısayollar ve diller (ikisi de ayarlardan değişir):
 | F9  | Türkçe konuş → İngilizce yapıştırılır (`translate_modes.tr_to_en`) |
 | F10 | İngilizce konuş → Türkçe yapıştırılır (`translate_modes.en_to_tr`) |
 | F7  | Metin çevirme penceresini açar: **seçili metin varsa pencerede otomatik çevrilir (metne dokunulmaz)**, yoksa boş açılır (basılı tutulmaz, tek basış; pencere zaten açıksa yenisi açılmaz, yeni seçim açık pencereye taşınır); ayarlardan değiştirilebilir (`hotkeys.translate_window`) |
+| F12 | Seçili metni sesli okur (tek basış; okurken tekrar basınca durur; `hotkeys.read_aloud`). Dil metinden algılanır. edge-tts kullanır (internet gerekir); olmazsa o dil için kurulu Windows (SAPI) sesine düşer. Bu PC'de Türkçe Windows sesi yok, bu yüzden Türkçe için edge-tts gerekir; internet yoksa anlaşılır bir hata görünür. Hız (yavaş/normal/hızlı) Ayarlar'dan seçilir (`read_speed`); çeviri penceresinde de **Oku** düğmesi var |
 
 ### Diller
 

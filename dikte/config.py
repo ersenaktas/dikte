@@ -6,7 +6,7 @@ import os
 from dikte.i18n import available_languages, t
 
 DEFAULT_HOTKEYS = {"dictate": "f8", "tr_to_en": "f9", "en_to_tr": "f10",
-                   "translate_window": "f7"}
+                   "translate_window": "f7", "read_aloud": "f12"}
 DEFAULT_DICTATE_LANGUAGES = ["tr", "en"]
 DEFAULT_SELECTION_LANGUAGES = ["tr", "en"]
 DEFAULT_TRANSLATE_MODES = {"tr_to_en": ["tr", "en"], "en_to_tr": ["en", "tr"]}
@@ -26,6 +26,8 @@ TRANSLATE_PROVIDERS = ("api", "local", "offline")
 DEFAULT_SETTINGS_PATH = Path(__file__).resolve().parent / "settings.json"
 # Durum penceresi: auto (boşta noktaya iner), box (hep kutu), dot (hep nokta)
 WINDOW_MODES = ("auto", "box", "dot")
+# Sesli okuma hızı (F12)
+READ_SPEEDS = ("slow", "normal", "fast")
 
 
 @dataclass
@@ -49,6 +51,7 @@ class Settings:
         default_factory=lambda: {m: list(p) for m, p in DEFAULT_TRANSLATE_MODES.items()})
     selection_languages: list[str] = field(
         default_factory=lambda: list(DEFAULT_SELECTION_LANGUAGES))
+    read_speed: str = "normal"  # okuma hızı: slow / normal / fast (oku.READ_SPEEDS)
     window_mode: str = "auto"  # durum penceresi görünümü: WINDOW_MODES
     ui_language: str = AUTO  # "auto" (sistem dili) ya da dikte/lang/ içindeki bir kod
     output_dir: Path = Path("kayitlar")
@@ -98,6 +101,12 @@ def save_window_mode(mode: str, path: Path | None = None) -> bool:
         return True
     except (OSError, ValueError):
         return False
+
+
+def normalize_read_speed(value) -> str:
+    """slow / normal / fast; bilinmeyen değer "normal"."""
+    code = value.strip().lower() if isinstance(value, str) else ""
+    return code if code in READ_SPEEDS else "normal"
 
 
 def normalize_ui_language(value) -> str:
@@ -165,6 +174,7 @@ def load_settings(path: Path | None = None) -> Settings:
     s.selection_languages = normalize_selection_languages(s.selection_languages)
     s.ui_language = normalize_ui_language(s.ui_language)
     s.window_mode = normalize_window_mode(s.window_mode)
+    s.read_speed = normalize_read_speed(s.read_speed)
     s.translate_provider = normalize_translate_provider(s.translate_provider)
     if not isinstance(s.offline_fallback, bool):
         s.offline_fallback = True

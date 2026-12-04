@@ -11,3 +11,4 @@ av>=11,<16
 # cevrimdisi ceviri (NLLB) icin
 sentencepiece
 langdetect
+edge-tts==7.3.1

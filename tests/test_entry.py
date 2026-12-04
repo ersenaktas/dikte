@@ -137,3 +137,79 @@ def test_translate_window_clipboard_restored_end_to_end():
     kw["spawn"] = lambda fn: fn()
     entry.route_start("translate_window", ready, **kw)
     assert opened == ["seçili"] and env.clip == "eski pano"
+
+
+# --- F12 seçili metni oku ---
+
+class FakeReader:
+    def __init__(self, busy=False, error=None):
+        self._busy, self.error, self.calls = busy, error, []
+
+    def busy(self):
+        return self._busy
+
+    def stop(self):
+        self.calls.append("stop")
+
+    def read_text(self, text):
+        self.calls.append(("read", text))
+        return self.error
+
+
+def test_read_aloud_captures_selection_off_hook_thread_and_reads():
+    calls, ready, kw = _selection_router("merhaba")
+    reader = FakeReader()
+    entry.route_start("read_aloud", ready, reader=reader, **kw)  # model yüklenmemiş: yine de çalışır
+    assert reader.calls == [("read", "merhaba")]
+    assert calls[:2] == ["spawn", "selection"]
+
+
+def test_read_aloud_hook_returns_immediately():
+    calls, ready, kw = _selection_router("x")
+    deferred = []
+    kw["spawn"] = deferred.append
+    entry.route_start("read_aloud", ready, reader=FakeReader(), **kw)
+    assert calls == [] and len(deferred) == 1
+
+
+def test_read_aloud_toggle_stops_when_reading_without_capturing():
+    calls, ready, kw = _selection_router("x")
+    reader = FakeReader(busy=True)
+    entry.route_start("read_aloud", ready, reader=reader, **kw)
+    assert reader.calls == ["stop"] and calls == []
+
+
+def test_read_aloud_empty_selection_notifies():
+    for selection in (None, "   "):
+        calls, ready, kw = _selection_router(selection)
+        reader = FakeReader()
+        entry.route_start("read_aloud", ready, reader=reader, **kw)
+        assert ("notify", "Okunacak seçili metin yok") in calls and reader.calls == []
+
+
+def test_read_aloud_error_is_notified():
+    calls, ready, kw = _selection_router("x")
+    entry.route_start("read_aloud", ready, reader=FakeReader(error="boom"), **kw)
+    assert ("notify", "boom") in calls
+
+
+def test_read_aloud_selection_crash_notifies():
+    calls, ready, kw = _selection_router(None)
+    kw["selection_fn"] = lambda: 1 / 0
+    reader = FakeReader()
+    entry.route_start("read_aloud", ready, reader=reader, **kw)
+    assert ("notify", "Seçim alınamadı") in calls and reader.calls == []
+
+
+def test_route_end_ignores_read_aloud():
+    ended = []
+    entry.route_end("read_aloud", ended.append)
+    assert ended == []
+
+
+def test_validate_hotkeys_rejects_read_aloud_duplicate():
+    hk = {"dictate": "f8", "tr_to_en": "f9", "en_to_tr": "f10", "translate_window": "f7",
+          "read_aloud": "f8"}
+    assert entry.validate_hotkeys(hk) is not None
+    hk["read_aloud"] = "f12"
+    assert entry.validate_hotkeys(hk) is None

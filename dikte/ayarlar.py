@@ -12,7 +12,7 @@ import threading
 import webbrowser
 
 from dikte import offline_mt, tema
-from dikte.config import AUTO, LANGUAGES, WINDOW_MODES, language_name, load_settings, save_settings
+from dikte.config import AUTO, LANGUAGES, READ_SPEEDS, WINDOW_MODES, language_name, load_settings, save_settings
 from dikte.i18n import available_languages, t
 from dikte.saglayici import (PRESET_ORDER, PRESETS, DetectedServer, _norm_url,
                              detect_local_servers, match_preset, pick_default_model,
@@ -107,6 +107,11 @@ def ui_language_choices() -> dict[str, str]:
 def window_mode_choices() -> dict[str, str]:
     """Durum penceresi modları: kod → arayüz dilindeki ad."""
     return {m: t(f"settings.window_mode.{m}") for m in WINDOW_MODES}
+
+
+def read_speed_choices() -> dict[str, str]:
+    """Okuma hızları: kod → arayüz dilindeki ad."""
+    return {m: t(f"settings.read_speed.{m}") for m in READ_SPEEDS}
 
 
 def offline_state_text(available: bool) -> str:
@@ -390,7 +395,7 @@ def build_settings_window(root, settings_path: Path, on_saved: Callable[[], None
     # --- Kısayollar ---
     sec = section("settings.section.hotkeys")
     hk_vars = {}
-    for mode in ("dictate", "tr_to_en", "en_to_tr", "translate_window"):
+    for mode in ("dictate", "tr_to_en", "en_to_tr", "translate_window", "read_aloud"):
         var, w = entry(sec, s.hotkeys.get(mode, ""), width=16)
         hk_vars[mode] = var
         w.bind("<KeyPress>", lambda e, v=var: _capture_key(e, v))  # kutuya tıkla, tuşa bas
@@ -568,6 +573,11 @@ def build_settings_window(root, settings_path: Path, on_saved: Callable[[], None
                                                      values=list(mode_choices.values())))
     add_wide(sec, ttk.Label(sec, text=t("settings.window_mode_note"), style="Muted.TLabel",
                             wraplength=520))
+    speed_choices = read_speed_choices()
+    speed_var = svar(speed_choices[s.read_speed])
+    add(sec, t("settings.read_speed"), ttk.Combobox(sec, textvariable=speed_var, width=16,
+                                                    state="readonly",
+                                                    values=list(speed_choices.values())))
     ui_langs = ui_language_choices()
     ui_lang_var = svar(ui_langs.get(s.ui_language, ui_langs[AUTO]))
     add(sec, t("settings.ui_language"), ttk.Combobox(sec, textvariable=ui_lang_var, width=16,
@@ -714,6 +724,8 @@ def build_settings_window(root, settings_path: Path, on_saved: Callable[[], None
         chosen_mode = next((c for c, n in mode_choices.items() if n == mode_var.get()), s.window_mode)
         if chosen_mode != s.window_mode:  # dokunulmadıysa çift tıkla değişmiş güncel değer korunur
             new.window_mode = chosen_mode
+        new.read_speed = next((c for c, n in speed_choices.items() if n == speed_var.get()),
+                              s.read_speed)
         new.ui_language = next((c for c, n in ui_langs.items() if n == ui_lang_var.get()), AUTO)
         save_settings(new, settings_path)
         close()

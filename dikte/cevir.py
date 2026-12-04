@@ -83,7 +83,7 @@ def run_translation(text: str, target: str, settings, translate_fn: Callable,
 
 def open_translate_window(settings_fn: Callable, translate_fn: Callable,
                           initial_text: str | None = None,
-                          between_fn: Callable | None = None) -> None:
+                          between_fn: Callable | None = None, reader=None) -> None:
     """initial_text verilirse kaynak kutusuna konur ve pencere açılır açılmaz çevrilir. Pencere
     zaten açıksa yenisi açılmaz: metin açık pencereye iletilir (kutuyu değiştirir, yeniden
     çevirir, pencere öne gelir); metin yoksa pencere yalnız öne gelir."""
@@ -93,12 +93,12 @@ def open_translate_window(settings_fn: Callable, translate_fn: Callable,
         return
     with _inbox_lock:
         _inbox = queue.Queue()
-    threading.Thread(target=_window, args=(settings_fn, translate_fn, initial_text, between_fn),
+    threading.Thread(target=_window, args=(settings_fn, translate_fn, initial_text, between_fn, reader),
                      daemon=True).start()
 
 
 def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | None,
-            between_fn: Callable | None) -> None:
+            between_fn: Callable | None, reader=None) -> None:
     global _inbox
     import tkinter as tk
     from tkinter import ttk
@@ -147,8 +147,13 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
         out = tk.Text(frm, height=8, width=30, wrap="word", state="disabled")
         tema.style_text_widget(out, padx=8, pady=6)
         out.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=(0, 8))
-        copy_btn = ttk.Button(frm, text=t("translator.copy"), style="Secondary.TButton")
-        copy_btn.grid(row=2, column=1, sticky="e")
+        out_bar = ttk.Frame(frm)
+        out_bar.grid(row=2, column=1, sticky="e")
+        read_btn = ttk.Button(out_bar, text=t("translator.read"), style="Secondary.TButton")
+        if reader is not None:
+            read_btn.pack(side="left", padx=(0, 6))
+        copy_btn = ttk.Button(out_bar, text=t("translator.copy"), style="Secondary.TButton")
+        copy_btn.pack(side="left")
 
         def set_out(text: str) -> None:
             out.configure(state="normal")
@@ -207,12 +212,38 @@ def _window(settings_fn: Callable, translate_fn: Callable, initial_text: str | N
             copy_btn.configure(text=t("translator.copied"))
             root.after(1500, lambda: None if closed.is_set() else copy_btn.configure(text=t("translator.copy")))
 
+        def read_result():
+            """Çeviriyi hedef dilinde okur; okuma sürerken basış durdurur."""
+            if reader.busy():
+                reader.stop()
+                return
+            value = out.get("1.0", "end").strip()
+            if not value:
+                return
+            chosen = target_var.get()
+            lang = None if chosen == auto else choice_to_code(chosen)  # Otomatik: metinden algıla
+
+            def work():
+                error = reader.read_text(value, lang)
+                try:
+                    root.after(0, lambda: None if closed.is_set() else
+                               (read_btn.configure(text=t("translator.read")),
+                                err_var.set(error or "")))
+                except Exception:  # pencere kapandı / mainloop bitti
+                    pass
+
+            read_btn.configure(text=t("translator.read_stop"))
+            threading.Thread(target=work, daemon=True).start()
+
         def on_close():
+            if reader is not None:
+                reader.stop()
             closed.set()
             root.destroy()
 
         btn.configure(command=translate)
         copy_btn.configure(command=copy)
+        read_btn.configure(command=read_result)
         root.bind("<Control-Return>", translate)
         src.bind("<Control-Return>", translate)
         def poll():
